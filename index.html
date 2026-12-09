@@ -116,6 +116,15 @@
   </div>
 </form></dialog>
 
+<script>
+window.addEventListener('error', function (e) { showErr((e.message || 'Error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+window.addEventListener('unhandledrejection', function (e) { showErr('Promesa: ' + ((e.reason && e.reason.message) || e.reason)); });
+function showErr(t) {
+  var d = document.getElementById('errbar');
+  if (!d) { d = document.createElement('div'); d.id = 'errbar'; d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;background:#c62828;color:#fff;padding:8px 12px;font:13px/1.3 monospace;white-space:pre-wrap'; d.onclick = function () { d.remove(); }; document.body.appendChild(d); }
+  d.textContent += t + '\n';
+}
+</script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 <script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(function () {});</script>

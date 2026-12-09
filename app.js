@@ -3,7 +3,11 @@
   const F = window.Festivos, ymd = F.ymd, parse = F.parse, addDays = F.addDays;
   const $ = id => document.getElementById(id);
   const NATIVE = !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
-  const LN = NATIVE ? (Capacitor.Plugins || {}).LocalNotifications : null;
+  let LN = null;
+  if (NATIVE) {
+    try { LN = (Capacitor.Plugins || {}).LocalNotifications || Capacitor.registerPlugin('LocalNotifications'); }
+    catch (e) { try { LN = Capacitor.registerPlugin('LocalNotifications'); } catch (e2) { LN = null; } }
+  }
   const BF = NATIVE ? Capacitor.registerPlugin('BackupFolder') : null;
 
   const CATS = { id: 'Identidad y residencia', coche: 'Coche', seg: 'Seguros y contratos', cita: 'Cita o trámite', otro: 'Otro' };
@@ -214,7 +218,7 @@
       h += '<p class="note">La copia automática en una carpeta solo funciona en la app de Android. Aquí puedes exportar e importar un archivo.</p>';
     }
     h += '<div class="row" style="margin-top:10px"><button class="btn" id="btnExport">Exportar archivo</button><button class="btn" id="btnImport">Importar archivo</button><input type="file" id="fileImp" accept="application/json,.json" style="display:none"></div></div>';
-    h += '<h2>Datos y fuentes</h2><div class="card note">Vacaciones escolares zona A 2026-2027 del Ministerio de Educación francés (las de 2027-2028 aún no están publicadas). Festivos de La Rioja del calendario oficial; las fiestas locales de Logroño de 2027 son las habituales (San Bernabé y San Mateo) hasta que se publiquen. Las fiestas musulmanas salen del calendario Umm al-Qura y pueden variar uno o dos días según la luna.</div>';
+    h += '<h2>Datos y fuentes</h2><div class="card note">Vacaciones escolares zona A 2026-2027 del Ministerio de Educación francés (las de 2027-2028 aún no están publicadas). Festivos de La Rioja del calendario oficial; las fiestas locales de Logroño de 2027 son las habituales (San Bernabé y San Mateo) hasta que se publiquen. Las fiestas musulmanas salen del calendario Umm al-Qura y pueden variar uno o dos días según la luna.</div><p class="note" style="text-align:center">Versión 1.2 · ' + (NATIVE ? 'app Android' : 'web') + '</p>';
     return h;
   }
 
