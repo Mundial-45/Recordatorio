@@ -11,3 +11,6 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 - En modo hegiriano ya no salen nombres de meses gregorianos.
 - Fiestas locales de unas 24 ciudades españolas al elegir la ciudad (incluida Logroño); en los demás municipios se añaden a mano.
 - Las fiestas musulmanas muestran debajo el día y mes hegiriano.
+
+**0.0.4**
+- Corregidos los nombres de los meses hegirianos: en algunos teléfonos salían como meses gregorianos ("juin", "juillet"). Ahora la app trae sus propios nombres en español, francés, inglés y árabe.

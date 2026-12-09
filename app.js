@@ -10,7 +10,7 @@
     catch (e) { try { LN = Capacitor.registerPlugin('LocalNotifications'); } catch (e2) { LN = null; } }
   }
   const BF = NATIVE ? Capacitor.registerPlugin('BackupFolder') : null;
-  const VERSION = '0.0.3';
+  const VERSION = '0.0.4';
 
   const CAT_COLOR = { id: '#2456d6', coche: '#e07a00', seg: '#7b3fc4', cita: '#17936b', otro: '#6a7288' };
   const CAT_KEY = { id: 'cat_id', coche: 'cat_car', seg: 'cat_ins', cita: 'cat_appt', otro: 'cat_other' };

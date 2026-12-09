@@ -49,12 +49,16 @@
       return p.d ? p : null;
     } catch (e) { return null; }
   }
+  // Nombres propios: algunos navegadores (Chrome en Android) no traen los nombres hegirianos y ponen los del calendario gregoriano.
+  const HIJRI_NAMES = {
+    es: ['Muharram', 'Safar', 'Rabi al-awwal', 'Rabi al-zani', 'Yumada al-ula', 'Yumada al-zania', 'Rayab', 'Shaabán', 'Ramadán', 'Shawwal', 'Dhul-qada', 'Dhul-hiyya'],
+    fr: ['Mouharram', 'Safar', "Rabi' al-awwal", "Rabi' ath-thani", 'Joumada al-oula', 'Joumada ath-thania', 'Rajab', 'Chaabane', 'Ramadan', 'Chawwal', "Dhou al-qi'da", 'Dhou al-hijja'],
+    en: ['Muharram', 'Safar', "Rabi' al-awwal", "Rabi' al-thani", 'Jumada al-awwal', 'Jumada al-thani', 'Rajab', "Sha'ban", 'Ramadan', 'Shawwal', "Dhu al-Qi'dah", 'Dhu al-Hijjah'],
+    ar: ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة']
+  };
   function hijriMonthName(date, lang, shift) {
-    try {
-      const loc = { es: 'es', fr: 'fr', en: 'en', ar: 'ar' }[lang] + '-u-ca-islamic-umalqura-nu-latn';
-      if (!nameFmts[loc]) nameFmts[loc] = new Intl.DateTimeFormat(loc, { month: 'long' });
-      return nameFmts[loc].format(addDays(date, -(shift || 0)));
-    } catch (e) { return ''; }
+    const p = hijriParts(date, shift); if (!p) return '';
+    return (HIJRI_NAMES[lang] || HIJRI_NAMES.en)[p.m - 1] || '';
   }
   function hijriMonthStart(date, shift) { const p = hijriParts(date, shift); return p ? addDays(date, -(p.d - 1)) : new Date(date.getFullYear(), date.getMonth(), 1); }
   function hijriMonthLength(start, shift) { const m = hijriParts(start, shift).m; let n = 29; while (hijriParts(addDays(start, n), shift).m === m) n++; return n; }
