@@ -89,6 +89,48 @@
   const ES_LANG = 'ES MX AR CL CO PE VE EC BO PY UY CR PA GT HN NI SV DO CU PR'.split(' ');
   const FR_LANG = 'FR BE LU MC MG GA BJ NE CD HT'.split(' ');
 
-  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, ACADEMIES, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG };
+
+  // ---------- Fiestas locales de ciudades españolas (habituales, según los calendarios laborales de 2026) ----------
+  // md = fecha fija "MM-DD"; e = días desde el Domingo de Pascua (fiesta móvil); a = fecha aproximada o variable.
+  const ES_CITIES = {
+    'Madrid': ['ES-MD', [['05-15', 'San Isidro Labrador'], ['11-09', 'Virgen de la Almudena']]],
+    'Barcelona': ['ES-CT', [[50, 'Lunes de Pascua Granada'], ['09-24', 'La Mercè']]],
+    'Valencia': ['ES-VC', [['01-22', 'San Vicente Mártir'], [8, 'Lunes de San Vicente Ferrer', 1]]],
+    'Sevilla': ['ES-AN', [[17, 'Miércoles de Feria', 1], [60, 'Corpus Christi']]],
+    'Zaragoza': ['ES-AR', [['01-29', 'San Valero'], ['03-05', 'Cincomarzada']]],
+    'Málaga': ['ES-AN', [['08-19', 'Incorporación de Málaga a la Corona de Castilla'], ['09-08', 'Virgen de la Victoria']]],
+    'Murcia': ['ES-MC', [[2, 'Bando de la Huerta'], ['09-15', 'La Bien Aparecida']]],
+    'Bilbao': ['ES-PV', [['07-31', 'San Ignacio'], ['08-28', 'Viernes de Semana Grande', 1]]],
+    'Alicante': ['ES-VC', [[11, 'Santa Faz'], ['06-23', 'Hogueras de San Juan']]],
+    'Granada': ['ES-AN', [['01-02', 'Toma de Granada'], [60, 'Corpus Christi']]],
+    'Valladolid': ['ES-CL', [['05-13', 'San Pedro Regalado'], ['09-08', 'Virgen de San Lorenzo']]],
+    'Pamplona': ['ES-NC', [[1, 'Lunes de Pascua']]],
+    'Vigo': ['ES-GA', [['03-28', 'Día de la Reconquista de Vigo'], ['08-17', 'San Roque']]],
+    'Gijón': ['ES-AS', [[-47, 'Martes de Carnaval', 1], ['06-29', 'San Pedro']]],
+    'Oviedo': ['ES-AS', [[51, 'Martes de Campo'], ['09-21', 'San Mateo']]],
+    'Santander': ['ES-CB', [['05-25', 'Virgen del Mar', 1], ['07-25', 'Santiago Apóstol']]],
+    'Salamanca': ['ES-CL', [['06-12', 'San Juan de Sahagún'], ['09-08', 'Virgen de la Vega']]],
+    'Burgos': ['ES-CL', [['06-20', 'Curpillos', 1], ['06-30', 'San Pedro']]],
+    'Toledo': ['ES-CM', [['01-23', 'San Ildefonso'], [1, 'Lunes de Pascua']]],
+    'Tarragona': ['ES-CT', [['08-19', 'Sant Magí'], ['09-23', 'Santa Tecla']]],
+    'Palma': ['ES-IB', [['01-20', 'San Sebastián'], ['06-24', 'San Juan']]],
+    'San Sebastián': ['ES-PV', [['01-20', 'San Sebastián'], ['07-31', 'San Ignacio']]],
+    'León': ['ES-CL', [['06-24', 'San Juan'], ['10-05', 'San Froilán']]],
+    'Logroño': ['ES-RI', [['06-11', 'San Bernabé'], ['09-21', 'San Mateo']]]
+  };
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, ''); }
+  function spanishCity(name) {
+    const n = norm(name); if (!n) return null;
+    const alias = { palmademallorca: 'palma', donostia: 'sansebastian', donostiasansebastian: 'sansebastian', vitoriagasteiz: null };
+    const key = alias[n] !== undefined ? alias[n] : n;
+    for (const k of Object.keys(ES_CITIES)) if (norm(k) === key) return { name: k, region: ES_CITIES[k][0], locals: ES_CITIES[k][1] };
+    return null;
+  }
+  function cityLocals(city, y) {
+    const E = easter(y);
+    return city.locals.map(l => ({ date: typeof l[0] === 'number' ? ymd(addDays(E, l[0])) : y + '-' + l[0], name: l[1], approx: !!l[2] }));
+  }
+
+  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, ACADEMIES, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG, ES_CITIES, spanishCity, cityLocals };
   if (typeof module !== 'undefined') module.exports = root.Festivos;
 })(typeof window !== 'undefined' ? window : globalThis);

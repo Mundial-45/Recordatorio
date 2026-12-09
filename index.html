@@ -121,8 +121,8 @@
   <label class="f" data-i18n="place_region"></label>
   <select id="p_region"></select>
   <label class="f" data-i18n="place_name"></label>
-  <input type="text" id="p_name">
-  <div class="note" id="p_status" style="margin-top:6px"></div>
+  <input type="text" id="p_name" list="cityList" autocomplete="off"><datalist id="cityList"></datalist>
+  <div class="note" id="p_status" style="margin-top:6px;white-space:pre-line"></div>
   <label class="f" data-i18n="place_locals"></label>
   <div id="p_locals"></div>
   <div class="lc"><input type="date" id="p_ldate" style="width:150px"><input type="text" id="p_lname" data-i18n-ph="place_local_name"><button type="button" class="btn" id="p_ladd" data-i18n="place_add_local"></button></div>

@@ -10,7 +10,7 @@
     catch (e) { try { LN = Capacitor.registerPlugin('LocalNotifications'); } catch (e2) { LN = null; } }
   }
   const BF = NATIVE ? Capacitor.registerPlugin('BackupFolder') : null;
-  const VERSION = '0.0.2';
+  const VERSION = '0.0.3';
 
   const CAT_COLOR = { id: '#2456d6', coche: '#e07a00', seg: '#7b3fc4', cita: '#17936b', otro: '#6a7288' };
   const CAT_KEY = { id: 'cat_id', coche: 'cat_car', seg: 'cat_ins', cita: 'cat_appt', otro: 'cat_other' };
@@ -33,7 +33,7 @@
     lang: 'auto', calMode: 'greg', hijriShift: 0, hour: 9,
     places: [
       { id: 'p1', country: 'FR', region: '', name: 'Périgueux', locals: [] },
-      { id: 'p2', country: 'ES', region: 'ES-RI', name: 'Logroño', locals: [{ md: '06-11', name: 'San Bernabé' }, { md: '09-21', name: 'San Mateo' }] }
+      { id: 'p2', country: 'ES', region: 'ES-RI', name: 'Logroño', locals: [] }
     ],
     layers: { mus: true, school: true }, school: { academy: 'bordeaux', zone: 'A' },
     notify: { places: false, mus: false, school: false }, backup: { uri: '', name: '', last: '', dayCopy: '' }
@@ -55,6 +55,11 @@
       state.settings = d;
     }
   } catch (e) {}
+
+  state.settings.places.forEach(p => { // las fiestas de las ciudades incluidas ya no se guardan aparte
+    const c = p.country === 'ES' ? F.spanishCity(p.name) : null;
+    if (c && p.locals) p.locals = p.locals.filter(l => !c.locals.some(x => typeof x[0] === 'string' && x[0] === l.md));
+  });
 
   let nager = {};
   try { nager = JSON.parse(localStorage.getItem(NKEY) || '{}'); } catch (e) {}
@@ -79,6 +84,12 @@
   const monthShort = d => fmt(d, { month: 'short' }, 'm');
   const monthYear = d => fmt(d, { month: 'long', year: 'numeric' }, 'MY');
   const longDate = d => fmt(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, 'LD');
+  function dateStr(d) {
+    const m = state.settings.calMode, hp = F.hijriParts(d, shiftV());
+    if (m === 'hijri' && hp) return fmt(d, { weekday: 'short' }, 'wk') + ' ' + hijriText(d);
+    if (m === 'both' && hp) return longDate(d) + ' · ' + hijriText(d, true);
+    return longDate(d);
+  }
   function whenText(d) {
     const n = dayDiff(today0(), d), r = new Intl.RelativeTimeFormat(LOCALE[lang], { numeric: 'auto' });
     return Math.abs(n) < 60 ? r.format(n, 'day') : r.format(Math.round(n / 30.4), 'month');
@@ -152,7 +163,7 @@
   }
   function placeHolidays(p, idx, y) {
     const out = [], color = PLACE_COLORS[idx % PLACE_COLORS.length], sub = placeLabel(p);
-    const add = (date, name) => out.push({ date, name, kind: 'place', color, sub, pid: p.id });
+    const add = (date, name, subx) => out.push({ date, name, kind: 'place', color, sub: subx || sub, pid: p.id });
     if (p.country === 'FR') F.franceHolidays(y).forEach(h => add(h.date, t(h.key)));
     else if (p.country === 'ES' && p.region === 'ES-RI') F.riojaHolidays(y).forEach(h => add(h.date, t(h.key)));
     else {
@@ -162,7 +173,9 @@
         if (h.global || !h.counties || (p.region && h.counties.includes(p.region))) add(h.date, nagerName(p, h));
       });
     }
-    (p.locals || []).forEach(l => { const m = (l.md || '').split('-'); if (m.length === 2) add(y + '-' + m[0] + '-' + m[1], l.name); });
+    const city = p.country === 'ES' ? F.spanishCity(p.name) : null;
+    if (city) F.cityLocals(city, y).forEach(h => add(h.date, h.name, sub + ' · ' + t('local_holiday') + (h.approx ? ' · ' + t('approx') : '')));
+    (p.locals || []).forEach(l => { const m = (l.md || '').split('-'); if (m.length === 2) add(y + '-' + m[0] + '-' + m[1], l.name, sub + ' · ' + t('local_holiday')); });
     return out;
   }
   function holidaysOfYear(y) {
@@ -212,13 +225,14 @@
   // ---------- Vistas ----------
   function dateBlock(d) {
     const m = state.settings.calMode, hp = F.hijriParts(d, shiftV());
-    if (m === 'hijri' && hp) return '<div class="date"><b>' + hp.d + '</b><small>' + esc(F.hijriMonthName(d, lang, shiftV())) + '</small><small>' + d.getDate() + ' ' + esc(monthShort(d)) + '</small></div>';
+    if (m === 'hijri' && hp) return '<div class="date"><b>' + hp.d + '</b><small>' + esc(F.hijriMonthName(d, lang, shiftV())) + '</small></div>';
     return '<div class="date"><b>' + d.getDate() + '</b><small>' + esc(monthShort(d)) + '</small>' + (m === 'both' && hp ? '<small>' + hp.d + ' ' + esc(F.hijriMonthName(d, lang, shiftV())) + '</small>' : '') + '</div>';
   }
   function evHtml(e, withDate) {
     let sub = '';
     if (e.kind === 'item') sub = t(CAT_KEY[e.cat] || 'cat_other') + (e.time ? ' · ' + e.time : '') + (e.item.repeat && e.item.repeat !== 'none' ? ' · ' + t('repeats') : '');
-    else if (e.kind === 'school') sub = e.endDate ? t('from_to', [longDate(e.start), longDate(e.endDate)]) : t('from_only', [longDate(e.start)]);
+    else if (e.kind === 'school') sub = e.endDate ? t('from_to', [dateStr(e.start), dateStr(e.endDate)]) : t('from_only', [dateStr(e.start)]);
+    else if (e.kind === 'mus') sub = hijriText(e.date, true);
     else sub = e.sub || '';
     const hot = e.kind === 'item' && dayDiff(today0(), e.date) <= 7;
     return '<div class="ev' + (e.kind === 'item' ? ' item' : '') + '" style="border-inline-start-color:' + e.color + '" ' + (e.kind === 'item' ? 'data-id="' + e.item.id + '"' : '') + '>' +
@@ -244,7 +258,7 @@
     const ev = events(tt, addDays(tt, agendaDays));
     if (!ev.length) h += '<div class="empty">' + esc(t('empty_period')) + '</div>';
     let last = '';
-    ev.forEach(e => { const mk = monthYear(e.date); if (mk !== last) { h += '<h2>' + esc(mk) + '</h2>'; last = mk; } h += evHtml(e); });
+    ev.forEach(e => { const hp = state.settings.calMode === 'hijri' ? F.hijriParts(e.date, shiftV()) : null; const mk = hp ? F.hijriMonthName(e.date, lang, shiftV()) + ' ' + hp.y : monthYear(e.date); if (mk !== last) { h += '<h2>' + esc(mk) + '</h2>'; last = mk; } h += evHtml(e); });
     return h;
   }
 
@@ -253,7 +267,7 @@
     const mode = state.settings.calMode, a = cal.anchor;
     if (mode === 'hijri' && F.hijriParts(a, shiftV())) {
       const first = F.hijriMonthStart(a, shiftV()), len = F.hijriMonthLength(first, shiftV()), p = F.hijriParts(first, shiftV()), last = addDays(first, len - 1);
-      return { first, len, hijri: true, title: F.hijriMonthName(first, lang, shiftV()) + ' ' + p.y, sub: fmt(first, { month: 'short', year: 'numeric' }, 'my') + ' – ' + fmt(last, { month: 'short', year: 'numeric' }, 'my') };
+      return { first, len, hijri: true, title: F.hijriMonthName(first, lang, shiftV()) + ' ' + p.y, sub: '' };
     }
     const first = new Date(a.getFullYear(), a.getMonth(), 1), len = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate(), last = addDays(first, len - 1);
     let sub = '';
@@ -279,7 +293,7 @@
       h += '<div class="day' + (out ? ' out' : '') + (k === ts ? ' today' : '') + (k === cal.sel ? ' sel' : '') + (vac ? ' vac' : '') + '" data-day="' + k + '">' + num + small + '<div class="dots">' + dots + '</div></div>';
     }
     const sd = parse(cal.sel);
-    h += '</div><h2>' + esc(longDate(sd)) + (mode !== 'greg' && F.hijriParts(sd, shiftV()) ? ' · ' + esc(hijriText(sd)) : '') + '</h2>';
+    h += '</div><h2>' + esc(dateStr(sd)) + '</h2>';
     const sel = byDay[cal.sel] || [];
     h += sel.length ? sel.map(e => evHtml(e, false)).join('') : '<div class="empty">' + esc(t('empty_day')) + '</div>';
     return h;
@@ -407,7 +421,8 @@
   }
   function updatePStatus() {
     const cc = $('p_country').value, p = { country: cc, region: $('p_region').value };
-    $('p_status').textContent = t('place_status_' + placeStatus(p));
+    const c = cc === 'ES' ? F.spanishCity($('p_name').value) : null;
+    $('p_status').textContent = t('place_status_' + placeStatus(p)) + (c ? ' · ' + t('place_city_ok') : (cc === 'ES' && $('p_name').value.trim() ? '\n' + t('place_city_none') : ''));
   }
   function openPlace(p) {
     editPlace = p || null; tmpLocals = p ? (p.locals || []).map(l => Object.assign({}, l)) : [];
@@ -415,6 +430,7 @@
     $('p_country').innerHTML = countryList().map(c => '<option value="' + c[0] + '">' + esc(flag(c[0]) + ' ' + c[1]) + '</option>').join('');
     $('p_country').value = p ? p.country : 'FR';
     fillRegions($('p_country').value, p ? p.region : '');
+    $('cityList').innerHTML = Object.keys(F.ES_CITIES).sort().map(n => '<option value="' + esc(n) + '">').join('');
     $('p_name').value = p ? (p.name || '') : ''; $('p_ldate').value = ''; $('p_lname').value = '';
     $('p_del').style.display = p ? '' : 'none';
     drawLocals(); updatePStatus(); $('dlgPlace').showModal();
@@ -425,6 +441,11 @@
     await fetchNager(cc, today0().getFullYear()); fillRegions(cc, $('p_region').value); updatePStatus();
   });
   $('p_region').addEventListener('change', updatePStatus);
+  $('p_name').addEventListener('input', () => {
+    const c = F.spanishCity($('p_name').value);
+    if (c) { if ($('p_country').value !== 'ES') { $('p_country').value = 'ES'; } fillRegions('ES', c.region); $('p_region').value = c.region; }
+    updatePStatus();
+  });
   $('p_ladd').onclick = () => {
     const v = $('p_ldate').value, n = $('p_lname').value.trim(); if (!v || !n) return;
     tmpLocals.push({ md: v.slice(5), name: n }); $('p_ldate').value = ''; $('p_lname').value = ''; drawLocals();
@@ -493,7 +514,7 @@
           let when, body;
           if (o === -1) { if (!it.time) return; const p = it.time.split(':'); when = new Date(at(d, +p[0], +p[1]).getTime() - 3600e3); body = t('n_hour', [it.time]); }
           else if (o === 0 && it.time) { const p = it.time.split(':'); when = at(d, +p[0], +p[1]); body = t('n_now', [it.time]); }
-          else { when = at(addDays(d, -o), S.hour); body = (o === 0 ? t('n_today') : o === 1 ? t('n_tomorrow') : t('n_days', [o])) + ' · ' + longDate(d); }
+          else { when = at(addDays(d, -o), S.hour); body = (o === 0 ? t('n_today') : o === 1 ? t('n_tomorrow') : t('n_days', [o])) + ' · ' + dateStr(d); }
           if (when > now) list.push({ when, title: it.title, body });
         });
       });

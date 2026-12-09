@@ -6,3 +6,8 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 - Países y ciudades a elegir, con fiestas locales propias; vacaciones escolares de las zonas A, B y C.
 - Calendario gregoriano, hegiriano o ambos a la vez.
 - Las fiestas musulmanas ya no llevan subtítulo.
+
+**0.0.3**
+- En modo hegiriano ya no salen nombres de meses gregorianos.
+- Fiestas locales de unas 24 ciudades españolas al elegir la ciudad (incluida Logroño); en los demás municipios se añaden a mano.
+- Las fiestas musulmanas muestran debajo el día y mes hegiriano.
