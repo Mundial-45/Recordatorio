@@ -72,16 +72,16 @@ jobs:
           name: Recordatorios-apk
           path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Renombrar la primera versión publicada como 0.0.1 (una sola vez)
+      - name: Rotular la primera versión publicada como 0.0.1 (una sola vez)
         if: github.ref == 'refs/heads/main'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view apk-latest >/dev/null 2>&1 && ! gh release view v0.0.1 >/dev/null 2>&1 && [ "$VER" != "0.0.1" ]; then
-            gh release edit apk-latest --tag v0.0.1 --target 3d7891ac24aca4ad2b203c0ac85af5b4b08ac94e --title "Recordatorios 0.0.1" --notes "Primera versión del APK."
-            AID=$(gh api repos/${{ github.repository }}/releases/tags/v0.0.1 -q '.assets[0].id')
-            gh api -X PATCH repos/${{ github.repository }}/releases/assets/$AID -f name=Recordatorios-0.0.1.apk
-            git push origin :refs/tags/apk-latest || true
+          if gh release view apk-latest >/dev/null 2>&1; then
+            gh release edit apk-latest --title "Recordatorios 0.0.1" --notes "Primera versión del APK." --latest=false || true
+            AID=$(gh api repos/${{ github.repository }}/releases/tags/apk-latest -q '.assets[0].id')
+            gh api -X PATCH repos/${{ github.repository }}/releases/assets/$AID -f name=Recordatorios-0.0.1.apk || true
           fi
 
       - name: Publicar APK en Releases
