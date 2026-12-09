@@ -1,11 +1,11 @@
-/* Datos y cálculo de festivos: Francia, España (La Rioja / Logroño), fiestas musulmanas y vacaciones escolares (zona A). */
+/* Datos y cálculo de festivos (Francia, La Rioja), fiestas musulmanas, vacaciones escolares francesas y calendario hegiriano. */
 (function (root) {
   'use strict';
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parse(s) { const p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function addDays(d, n) { const r = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return r; }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
 
   // Pascua (calendario gregoriano, algoritmo de Meeus/Jones/Butcher)
   function easter(y) {
@@ -16,85 +16,79 @@
     return new Date(y, month - 1, day);
   }
 
+  // Festivos integrados: devuelven { date, key } (key = clave de traducción)
   function franceHolidays(y) {
-    const E = easter(y), fixed = (m, d, n) => ({ date: ymd(new Date(y, m - 1, d)), name: n, layer: 'fr' });
+    const E = easter(y), f = (m, d, k) => ({ date: ymd(new Date(y, m - 1, d)), key: k });
     return [
-      fixed(1, 1, "Jour de l'An"),
-      { date: ymd(addDays(E, 1)), name: 'Lundi de Pâques', layer: 'fr' },
-      fixed(5, 1, 'Fête du Travail'),
-      fixed(5, 8, 'Victoire 1945'),
-      { date: ymd(addDays(E, 39)), name: 'Ascension', layer: 'fr' },
-      { date: ymd(addDays(E, 50)), name: 'Lundi de Pentecôte', layer: 'fr' },
-      fixed(7, 14, 'Fête nationale'),
-      fixed(8, 15, 'Assomption'),
-      fixed(11, 1, 'Toussaint'),
-      fixed(11, 11, 'Armistice 1918'),
-      fixed(12, 25, 'Noël')
+      f(1, 1, 'fr.newyear'), { date: ymd(addDays(E, 1)), key: 'fr.easterMon' }, f(5, 1, 'fr.labour'), f(5, 8, 'fr.victory'),
+      { date: ymd(addDays(E, 39)), key: 'fr.ascension' }, { date: ymd(addDays(E, 50)), key: 'fr.whitMon' },
+      f(7, 14, 'fr.national'), f(8, 15, 'fr.assumption'), f(11, 1, 'fr.allSaints'), f(11, 11, 'fr.armistice'), f(12, 25, 'fr.christmas')
+    ];
+  }
+  // España + La Rioja. Los traslados de festivos que caen en domingo los fija cada año el Gobierno de La Rioja.
+  function riojaHolidays(y) {
+    const E = easter(y), f = (m, d, k) => ({ date: ymd(new Date(y, m - 1, d)), key: k });
+    return [
+      f(1, 1, 'es.newyear'), f(1, 6, 'es.epiphany'), { date: ymd(addDays(E, -3)), key: 'es.holyThu' }, { date: ymd(addDays(E, -2)), key: 'es.goodFri' },
+      { date: ymd(addDays(E, 1)), key: 'es.easterMon' }, f(5, 1, 'es.labour'), f(6, 9, 'es.rioja'), f(8, 15, 'es.assumption'),
+      f(10, 12, 'es.national'), f(11, 1, 'es.allSaints'), f(12, 6, 'es.constitution'), f(12, 8, 'es.immaculate'), f(12, 25, 'es.christmas')
     ];
   }
 
-  // España: nacionales + La Rioja (Lunes de Pascua, Día de La Rioja) + fiestas locales de Logroño.
-  // Los traslados de festivos que caen en domingo los fija cada año el Gobierno de La Rioja: revisar el BOR.
-  function spainHolidays(y) {
-    const E = easter(y), f = (m, d, n, extra) => Object.assign({ date: ymd(new Date(y, m - 1, d)), name: n, layer: 'es' }, extra || {});
-    return [
-      f(1, 1, 'Año Nuevo'),
-      f(1, 6, 'Epifanía del Señor'),
-      { date: ymd(addDays(E, -3)), name: 'Jueves Santo', layer: 'es' },
-      { date: ymd(addDays(E, -2)), name: 'Viernes Santo', layer: 'es' },
-      { date: ymd(addDays(E, 1)), name: 'Lunes de Pascua (La Rioja)', layer: 'es' },
-      f(5, 1, 'Fiesta del Trabajo'),
-      f(6, 9, 'Día de La Rioja'),
-      f(6, 11, 'San Bernabé (Logroño)', { note: y > 2026 ? 'fecha local prevista, aún sin publicar' : '' }),
-      f(8, 15, 'Asunción de la Virgen'),
-      f(9, 21, 'San Mateo (Logroño)', { note: y > 2026 ? 'fecha local prevista, aún sin publicar' : '' }),
-      f(10, 12, 'Fiesta Nacional de España'),
-      f(11, 1, 'Todos los Santos'),
-      f(12, 6, 'Día de la Constitución'),
-      f(12, 8, 'Inmaculada Concepción'),
-      f(12, 25, 'Natividad del Señor')
-    ];
-  }
-
-  // Fiestas musulmanas desde el calendario Umm al-Qura (Intl). Pueden variar ±1-2 días según la observación de la luna.
+  // ---------- Calendario hegiriano (Umm al-Qura) ----------
   const MUS_EVENTS = [
-    { m: 1, d: 1, name: 'Año nuevo hegiriano (1 Muharram)' },
-    { m: 1, d: 10, name: 'Achoura (10 Muharram)' },
-    { m: 3, d: 12, name: 'Mawlid (12 Rabi al-awwal)' },
-    { m: 7, d: 27, name: "Isra y Mi'raj (27 Rajab)" },
-    { m: 9, d: 1, name: 'Inicio del Ramadán' },
-    { m: 9, d: 27, name: 'Laylat al-Qadr (27 Ramadán, aprox.)' },
-    { m: 10, d: 1, name: 'Aïd el-Fitr' },
-    { m: 12, d: 9, name: 'Día de Arafat' },
-    { m: 12, d: 10, name: 'Aïd el-Adha' }
+    { m: 1, d: 1, key: 'mus.hijriNew' }, { m: 1, d: 10, key: 'mus.ashura' }, { m: 3, d: 12, key: 'mus.mawlid' }, { m: 7, d: 27, key: 'mus.isra' },
+    { m: 9, d: 1, key: 'mus.ramadan' }, { m: 9, d: 27, key: 'mus.qadr' }, { m: 10, d: 1, key: 'mus.fitr' }, { m: 12, d: 9, key: 'mus.arafat' }, { m: 12, d: 10, key: 'mus.adha' }
   ];
-  let hijriFmt = null;
-  function muslimHolidays(y, shift) {
+  let numFmt = null; const nameFmts = {};
+  function hijriParts(date, shift) {
     try {
-      if (!hijriFmt) hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' });
-    } catch (e) { return []; }
+      if (!numFmt) numFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' });
+      const p = { d: 0, m: 0, y: 0 };
+      numFmt.formatToParts(addDays(date, -(shift || 0))).forEach(x => { if (x.type === 'day') p.d = +x.value; if (x.type === 'month') p.m = +x.value; if (x.type === 'year') p.y = +x.value; });
+      return p.d ? p : null;
+    } catch (e) { return null; }
+  }
+  function hijriMonthName(date, lang, shift) {
+    try {
+      const loc = { es: 'es', fr: 'fr', en: 'en', ar: 'ar' }[lang] + '-u-ca-islamic-umalqura-nu-latn';
+      if (!nameFmts[loc]) nameFmts[loc] = new Intl.DateTimeFormat(loc, { month: 'long' });
+      return nameFmts[loc].format(addDays(date, -(shift || 0)));
+    } catch (e) { return ''; }
+  }
+  function hijriMonthStart(date, shift) { const p = hijriParts(date, shift); return p ? addDays(date, -(p.d - 1)) : new Date(date.getFullYear(), date.getMonth(), 1); }
+  function hijriMonthLength(start, shift) { const m = hijriParts(start, shift).m; let n = 29; while (hijriParts(addDays(start, n), shift).m === m) n++; return n; }
+  function muslimHolidays(y, shift) {
+    if (!hijriParts(new Date(y, 0, 1), 0)) return [];
     const out = [];
-    for (let t = new Date(y, 0, 1, 12); t.getFullYear() === y; t = addDays(t, 1)) {
-      let day = 0, month = 0;
-      hijriFmt.formatToParts(t).forEach(p => { if (p.type === 'day') day = +p.value; if (p.type === 'month') month = +p.value; });
-      for (const ev of MUS_EVENTS) {
-        if (ev.m === month && ev.d === day) out.push({ date: ymd(addDays(t, shift || 0)), name: ev.name, layer: 'mus', note: 'fecha aproximada' });
-      }
+    for (let t = new Date(y, 0, 1); t.getFullYear() === y; t = addDays(t, 1)) {
+      const p = hijriParts(t, 0);
+      MUS_EVENTS.forEach(ev => { if (ev.m === p.m && ev.d === p.d) out.push({ date: ymd(addDays(t, shift || 0)), key: ev.key }); });
     }
     return out;
   }
 
-  // Vacaciones escolares zona A (Dordogne / Périgueux, académie de Bordeaux). start = primer día libre, end = día de reanudación.
-  // Fuente: calendario oficial del Ministerio de Educación 2026-2027 (consultado el 08/12/2026).
-  const SCHOOL_A = [
-    { name: 'Vacances de la Toussaint', start: '2026-10-17', end: '2026-11-02' },
-    { name: 'Vacances de Noël', start: '2026-12-19', end: '2027-01-04' },
-    { name: "Vacances d'hiver", start: '2027-02-13', end: '2027-03-01' },
-    { name: 'Vacances de printemps', start: '2027-04-10', end: '2027-04-26' },
-    { name: "Pont de l'Ascension", start: '2027-05-06', end: '2027-05-10' },
-    { name: "Vacances d'été", start: '2027-07-03', end: '' }
+  // ---------- Vacaciones escolares francesas 2026-2027 ----------
+  // start = primer día libre, end = día de reanudación. Fuente: Ministerio de Educación (consultado el 08/12/2026).
+  const SCHOOL = {
+    A: [['sch.toussaint', '2026-10-17', '2026-11-02'], ['sch.noel', '2026-12-19', '2027-01-04'], ['sch.hiver', '2027-02-13', '2027-03-01'], ['sch.paques', '2027-04-10', '2027-04-26'], ['sch.ascension', '2027-05-06', '2027-05-10'], ['sch.ete', '2027-07-03', '']],
+    B: [['sch.toussaint', '2026-10-17', '2026-11-02'], ['sch.noel', '2026-12-19', '2027-01-04'], ['sch.hiver', '2027-02-20', '2027-03-08'], ['sch.paques', '2027-04-17', '2027-05-03'], ['sch.ascension', '2027-05-06', '2027-05-10'], ['sch.ete', '2027-07-03', '']],
+    C: [['sch.toussaint', '2026-10-17', '2026-11-02'], ['sch.noel', '2026-12-19', '2027-01-04'], ['sch.hiver', '2027-02-06', '2027-02-22'], ['sch.paques', '2027-04-03', '2027-04-19'], ['sch.ascension', '2027-05-06', '2027-05-10'], ['sch.ete', '2027-07-03', '']]
+  };
+  const ACADEMIES = [ // [código, nombre, zona]
+    ['besancon', 'Besançon', 'A'], ['bordeaux', 'Bordeaux (Dordogne, Périgueux)', 'A'], ['clermont', 'Clermont-Ferrand', 'A'], ['dijon', 'Dijon', 'A'], ['grenoble', 'Grenoble', 'A'], ['limoges', 'Limoges', 'A'], ['lyon', 'Lyon', 'A'], ['poitiers', 'Poitiers', 'A'],
+    ['aix', 'Aix-Marseille', 'B'], ['amiens', 'Amiens', 'B'], ['lille', 'Lille', 'B'], ['nancy', 'Nancy-Metz', 'B'], ['nantes', 'Nantes', 'B'], ['nice', 'Nice', 'B'], ['normandie', 'Normandie (Caen, Rouen)', 'B'], ['orleans', 'Orléans-Tours', 'B'], ['reims', 'Reims', 'B'], ['rennes', 'Rennes', 'B'], ['strasbourg', 'Strasbourg', 'B'],
+    ['creteil', 'Créteil', 'C'], ['montpellier', 'Montpellier', 'C'], ['paris', 'Paris', 'C'], ['toulouse', 'Toulouse', 'C'], ['versailles', 'Versailles', 'C']
   ];
 
-  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, spainHolidays, muslimHolidays, SCHOOL_A };
+  // ---------- Lugares ----------
+  // Países con datos en Nager.Date (https://date.nager.at)
+  const NAGER = 'AD AL AR AT AU AX BA BB BE BG BJ BO BR BS BW BY BZ CA CD CH CL CN CO CR CU CY CZ DE DK DO EC EE EG ES FI FO FR GA GB GD GE GG GI GL GM GR GT GY HN HR HT HU ID IE IM IS IT JE JM JP KR KZ LI LS LT LU LV MA MC MD ME MG MK MT MX MZ NA NE NG NI NL NO NZ PA PE PG PL PR PT PY RO RS RU SE SG SI SJ SK SM SR SV TN TR UA US UY VA VE VN ZA'.split(' ');
+  const EXTRA = 'DZ SA AE QA KW BH OM JO LB SY IQ PS LY SD SN ML MR PK BD IN IR AF'.split(' '); // sin datos oficiales: se pueden usar con fiestas locales propias
+  const ES_REGIONS = [['ES-AN', 'Andalucía'], ['ES-AR', 'Aragón'], ['ES-AS', 'Asturias'], ['ES-CB', 'Cantabria'], ['ES-CE', 'Ceuta'], ['ES-CL', 'Castilla y León'], ['ES-CM', 'Castilla-La Mancha'], ['ES-CN', 'Canarias'], ['ES-CT', 'Cataluña'], ['ES-EX', 'Extremadura'], ['ES-GA', 'Galicia'], ['ES-IB', 'Baleares'], ['ES-MC', 'Murcia'], ['ES-MD', 'Madrid'], ['ES-ML', 'Melilla'], ['ES-NC', 'Navarra'], ['ES-PV', 'País Vasco'], ['ES-RI', 'La Rioja'], ['ES-VC', 'C. Valenciana']];
+  const ES_LANG = 'ES MX AR CL CO PE VE EC BO PY UY CR PA GT HN NI SV DO CU PR'.split(' ');
+  const FR_LANG = 'FR BE LU MC MG GA BJ NE CD HT'.split(' ');
+
+  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, ACADEMIES, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG };
   if (typeof module !== 'undefined') module.exports = root.Festivos;
 })(typeof window !== 'undefined' ? window : globalThis);

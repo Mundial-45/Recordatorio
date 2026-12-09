@@ -2,5 +2,6 @@
   "appId": "com.mundial45.recordatorios",
   "appName": "Recordatorios",
   "webDir": "www",
-  "android": { "allowMixedContent": false }
+  "android": { "allowMixedContent": false },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
 }
