@@ -8,7 +8,7 @@
   const PLUGINS = (NATIVE && Capacitor.Plugins) || {};
   const LN = PLUGINS.LocalNotifications || null;
   const BF = PLUGINS.BackupFolder || null;
-  const VERSION = '0.0.6';
+  const VERSION = '0.0.1';
 
   const CAT_COLOR = { id: '#2456d6', coche: '#e07a00', seg: '#7b3fc4', cita: '#17936b', otro: '#6a7288' };
   const CAT_KEY = { id: 'cat_id', coche: 'cat_car', seg: 'cat_ins', cita: 'cat_appt', otro: 'cat_other' };
@@ -593,11 +593,11 @@
 
   // ---------- Copias ----------
   function payload() { const s = JSON.parse(JSON.stringify(state.settings)); delete s.backup; return { app: 'recordatorios', v: 2, exportedAt: new Date().toISOString(), items: state.items, settings: s }; }
-  function importText(text) {
+  function importText(text, ask) {
     try {
       const p = JSON.parse(text);
       if (!p || p.app !== 'recordatorios' || !Array.isArray(p.items)) throw new Error('?');
-      if (!confirm(t('imp_confirm', [state.items.length, p.items.length]))) return;
+      if (!confirm(ask || t('imp_confirm', [state.items.length, p.items.length]))) return;
       state.items = p.items;
       if (p.settings) { const keep = state.settings.backup, d = defaults(); const s = p.settings; Object.keys(d).forEach(k => { if (s[k] !== undefined) d[k] = s[k]; }); if (!s.places) d.places = state.settings.places; d.backup = keep; state.settings = d; migrateSchool(); }
       applyLang(); save(); render(); alert(t('imp_ok')); refreshNager();
@@ -621,12 +621,12 @@
     const l = await BF.listFiles({ uri });
     if (!(l.files || []).includes('recordatorios-backup.json')) return;
     const text = (await BF.readFile({ uri, name: 'recordatorios-backup.json' })).text;
-    let items = null;
-    try { items = JSON.parse(text).items; } catch (e) {}
-    if (Array.isArray(items) && (!items.length || JSON.stringify(items) === JSON.stringify(state.items))) return;
+    let items = null, places = [];
+    try { const c = JSON.parse(text); items = c.items; places = (c.settings && c.settings.places) || []; } catch (e) {}
+    if (Array.isArray(items) && ((!items.length && !places.length) || (JSON.stringify(items) === JSON.stringify(state.items) && JSON.stringify(places) === JSON.stringify(state.settings.places)))) return;
     const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
     await BF.writeFile({ uri, name: 'recordatorios-anterior-' + stamp + '.json', text });
-    importText(text);
+    importText(text, Array.isArray(items) && t('restore_found', [items.length, places.length]));
   }
   async function backupNow(manual) {
     const b = state.settings.backup; if (!BF || !b.uri) return;

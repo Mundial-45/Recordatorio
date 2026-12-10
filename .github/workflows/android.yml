@@ -57,32 +57,41 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $VCODE/; s/versionName \"[^\"]*\"/versionName \"$VER\"/" android/app/build.gradle
           npx cap sync android
 
+      # Copiar la clave a ~/.android no bastaba: Gradle no la usaba y creaba una distinta en cada compilación.
       - name: Firma fija (para poder actualizar la app sin desinstalarla)
+        working-directory: android-app/android
         run: |
-          mkdir -p ~/.android
-          cp android-app/debug.keystore ~/.android/debug.keystore
+          cat >> app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file('../../debug.keystore')
+                      storePassword 'android'
+                      keyAlias 'androiddebugkey'
+                      keyPassword 'android'
+                  }
+              }
+          }
+          GRADLE
 
       - name: Compilar APK
         working-directory: android-app/android
         run: ./gradlew assembleDebug --no-daemon
+
+      - name: Comprobar la firma del APK
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          WANT=$(keytool -list -v -keystore android-app/debug.keystore -storepass android | awk '/SHA256:/{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          GOT=$("$APKSIGNER" verify --print-certs android-app/android/app/build/outputs/apk/debug/app-debug.apk | awk '/certificate SHA-256 digest/{print $NF; exit}')
+          echo "esperada=$WANT"; echo "apk=$GOT"
+          test -n "$WANT" && test "$WANT" = "$GOT"
 
       - name: Guardar APK como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: Recordatorios-apk
           path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Rotular la primera versión publicada como 0.0.1 (una sola vez)
-        if: github.ref == 'refs/heads/main'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view apk-latest >/dev/null 2>&1; then
-            gh release edit apk-latest --title "Recordatorios 0.0.1" --notes "Primera versión del APK." --latest=false || true
-            AID=$(gh api repos/${{ github.repository }}/releases/tags/apk-latest -q '.assets[0].id')
-            gh api -X PATCH repos/${{ github.repository }}/releases/assets/$AID -f name=Recordatorios-0.0.1.apk || true
-          fi
 
       - name: Publicar APK en Releases
         if: github.ref == 'refs/heads/main'
@@ -95,3 +104,13 @@ jobs:
             --title "Recordatorios $VER" \
             --notes-file release-notes.md \
             --latest
+
+      # Reinicio de la numeración: solo al publicar la 0.0.1 y después de que haya salido bien.
+      - name: Borrar las versiones anteriores al reinicio
+        if: github.ref == 'refs/heads/main' && env.VER == '0.0.1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in apk-latest v0.0.2 v0.0.3 v0.0.4 v0.0.5 v0.0.6; do
+            if gh release view "$tag" >/dev/null 2>&1; then gh release delete "$tag" --yes --cleanup-tag; fi
+          done

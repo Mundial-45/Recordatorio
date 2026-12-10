@@ -88,6 +88,7 @@
     bk_err: ['No se pudo copiar: {0}', 'Sauvegarde impossible : {0}', 'Backup failed: {0}', 'تعذّر النسخ: {0}'],
     bk_pick_err: ['No se pudo elegir la carpeta: {0}', 'Impossible de choisir le dossier : {0}', 'Could not choose the folder: {0}', 'تعذّر اختيار المجلد: {0}'],
     bk_restore_err: ['No hay copia en esa carpeta o no se puede leer: {0}', 'Pas de sauvegarde dans ce dossier ou illisible : {0}', 'No backup in that folder or unreadable: {0}', 'لا توجد نسخة في هذا المجلد أو لا يمكن قراءتها: {0}'],
+    restore_found: ['La carpeta ya tiene una copia (recordatorios: {0}, ciudades: {1}). ¿Restaurarla?', 'Le dossier contient déjà une sauvegarde (rappels : {0}, villes : {1}). La restaurer ?', 'The folder already has a backup (reminders: {0}, cities: {1}). Restore it?', 'يحتوي المجلد على نسخة (التذكيرات: {0}، المدن: {1}). هل تريد استعادتها؟'],
     imp_confirm: ['Se van a sustituir tus {0} recordatorios por los {1} de la copia. ¿Continuar?', 'Vos {0} rappels seront remplacés par les {1} de la sauvegarde. Continuer ?', 'Your {0} reminders will be replaced by the {1} in the backup. Continue?', 'سيتم استبدال تذكيراتك ({0}) بتذكيرات النسخة ({1}). متابعة؟'],
     imp_ok: ['Copia restaurada.', 'Sauvegarde restaurée.', 'Backup restored.', 'تمت الاستعادة.'],
     imp_err: ['No se pudo importar: {0}', "Import impossible : {0}", 'Could not import: {0}', 'تعذّر الاستيراد: {0}'],
