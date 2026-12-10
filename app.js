@@ -8,7 +8,7 @@
   const PLUGINS = (NATIVE && Capacitor.Plugins) || {};
   const LN = PLUGINS.LocalNotifications || null;
   const BF = PLUGINS.BackupFolder || null;
-  const VERSION = '0.0.3';
+  const VERSION = '0.0.4';
 
   const CAT_COLOR = { id: '#2456d6', coche: '#e07a00', seg: '#7b3fc4', cita: '#17936b', otro: '#6a7288' };
   const CAT_KEY = { id: 'cat_id', coche: 'cat_car', seg: 'cat_ins', cita: 'cat_appt', otro: 'cat_other' };
@@ -471,6 +471,8 @@
     if (!rec.title || !rec.date) return;
     if (editing) state.items = state.items.map(i => i.id === rec.id ? rec : i); else state.items.push(rec);
     save(); $('dlg').close(); render();
+    // Android 13+ no avisa de nada hasta que se concede el permiso: se pide al guardar un recordatorio con aviso.
+    if (LN && rec.offsets.length) LN.requestPermissions().then(scheduleAll).catch(err => console.warn('permiso', err));
   });
   $('fab').onclick = () => openForm(null, tab === 'cal' ? cal.sel : null);
 
@@ -659,12 +661,14 @@
     list.sort((a, b) => a.when - b.when);
     return list.slice(0, 450);
   }
+  const TEST_ID = 999998;
   async function scheduleAll() {
     if (!LN) return;
     try {
       const perm = await LN.checkPermissions(); if (perm.display !== 'granted') return;
       const pend = await LN.getPending();
-      if (pend.notifications && pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+      const old = (pend.notifications || []).filter(n => +n.id < TEST_ID); // el aviso de prueba programado no se cancela
+      if (old.length) await LN.cancel({ notifications: old.map(n => ({ id: n.id })) });
       const list = buildNotifs(); if (!list.length) return;
       await LN.schedule({ notifications: list.map((n, i) => ({ id: i + 1, title: n.title, body: n.body, schedule: { at: n.when, allowWhileIdle: true } })) });
     } catch (e) { console.warn('scheduleAll', e); }
@@ -675,7 +679,9 @@
       if (LN) {
         const p = await LN.requestPermissions();
         if (p.display !== 'granted') { info.textContent = t('perm_denied'); return; }
-        await LN.schedule({ notifications: [{ id: 999999, title: 'Recordatorios', body: t('test_body'), schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
+        // uno al momento (comprueba el permiso) y otro dentro de un minuto (comprueba que la alarma suena)
+        await LN.schedule({ notifications: [{ id: TEST_ID + 1, title: 'Recordatorios', body: t('test_body') }] });
+        await LN.schedule({ notifications: [{ id: TEST_ID, title: 'Recordatorios', body: t('test_later'), schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true } }] });
         info.textContent = t('test_sent', [buildNotifs().length]); scheduleAll();
       } else if ('Notification' in window) {
         const p = await Notification.requestPermission();

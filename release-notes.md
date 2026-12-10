@@ -14,3 +14,7 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 - Corregido: los recordatorios vuelven a mostrar su categoría y hora.
 - Las fiestas musulmanas vienen desactivadas; se activan en Ajustes.
 - La fecha hegiriana se actualiza sola desde AlAdhan (anuncios de Arabia Saudí), con corrección +1/−1 para otros países.
+
+**0.0.4**
+- Corregido: la app cancelaba su propio aviso de prueba.
+- Pide el permiso de avisos al guardar un recordatorio, y usa alarmas exactas para que lleguen a su hora.
