@@ -17,4 +17,4 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 
 **0.0.4**
 - Corregido: la app cancelaba su propio aviso de prueba.
-- Pide el permiso de avisos al guardar un recordatorio, y usa alarmas exactas para que lleguen a su hora.
+- Pide el permiso de avisos al guardar tu primera cita, y usa alarmas exactas para que lleguen a su hora.

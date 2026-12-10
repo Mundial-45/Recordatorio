@@ -471,9 +471,18 @@
     if (!rec.title || !rec.date) return;
     if (editing) state.items = state.items.map(i => i.id === rec.id ? rec : i); else state.items.push(rec);
     save(); $('dlg').close(); render();
-    // Android 13+ no avisa de nada hasta que se concede el permiso: se pide al guardar un recordatorio con aviso.
-    if (LN && rec.offsets.length) LN.requestPermissions().then(scheduleAll).catch(err => console.warn('permiso', err));
+    askNotifPermission();
   });
+  // Android 13+ no avisa de nada sin permiso: se pide al guardar la primera cita (o cualquier otra mientras falte).
+  let permWarned = false;
+  async function askNotifPermission() {
+    if (!LN) return;
+    try {
+      const p = await LN.requestPermissions(); // si ya está concedido no muestra nada
+      if (p.display === 'granted') scheduleAll();
+      else if (!permWarned) { permWarned = true; alert(t('perm_denied')); }
+    } catch (err) { console.warn('permiso', err); }
+  }
   $('fab').onclick = () => openForm(null, tab === 'cal' ? cal.sel : null);
 
   // ---------- Formulario de lugar ----------
