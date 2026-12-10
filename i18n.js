@@ -70,7 +70,7 @@
     s_shift: ['Corregir la fecha hegiriana', 'Corriger la date hégirienne', 'Correct the Hijri date', 'تصحيح التاريخ الهجري'],
     s_shift_help: ['Si en tu país el mes empieza un día después (a veces en Marruecos), elige +1; si empieza antes, −1', 'Si le mois commence un jour plus tard dans votre pays (parfois au Maroc), choisissez +1 ; plus tôt, −1', 'If the month starts a day later in your country (sometimes in Morocco), choose +1; earlier, −1', 'إذا بدأ الشهر في بلدك بعد يوم (أحيانًا في المغرب) اختر +1، وإن بدأ قبله فاختر −1'],
     s_hsrc: ['Fecha hegiriana', 'Date hégirienne', 'Hijri date', 'التاريخ الهجري'],
-    hsrc_api: ['Automática (Arabia Saudí)', 'Automatique (Arabie saoudite)', 'Automatic (Saudi Arabia)', 'تلقائي (السعودية)'],
+    hsrc_api: ['Automática', 'Automatique', 'Automatic', 'تلقائي'], hsrc_sa: ['Anuncios de Arabia Saudí', 'Annonces d’Arabie saoudite', 'Saudi announcements', 'إعلانات السعودية'],
     hsrc_uaq: ['Umm al-Qura (sin internet)', 'Umm al-Qura (hors ligne)', 'Umm al-Qura (offline)', 'أم القرى (دون إنترنت)'],
     hsrc_wait: ['sin descargar todavía: se usa Umm al-Qura', 'pas encore téléchargée : Umm al-Qura utilisé', 'not downloaded yet: using Umm al-Qura', 'لم يُحمَّل بعد: يُستخدم أم القرى'],
     hsrc_err: ['no se pudo descargar: se usa Umm al-Qura', 'téléchargement impossible : Umm al-Qura utilisé', 'download failed: using Umm al-Qura', 'تعذّر التحميل: يُستخدم أم القرى'],

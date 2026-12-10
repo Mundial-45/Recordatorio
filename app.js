@@ -391,6 +391,10 @@
     });
     h += '<div style="margin-top:8px"><button class="btn" id="btnAddPlace">' + esc(t('s_add_place')) + '</button></div></div>';
     h += '<div class="card"><div class="set"><div>' + esc(t('s_muslim')) + '</div>' + sw('lay_mus', S.layers.mus) + '</div>' +
+      '<div class="set"><div>' + esc(t('s_hsrc')) + '<small>' + esc(useApi() ? t('hsrc_sa') + ' · ' + (hijriCache.t ? t('s_last') + ': ' + new Date(hijriCache.t).toLocaleDateString(LOCALE[lang]) : t(hijriErr ? 'hsrc_err' : 'hsrc_wait')) : t('hsrc_uaq_help')) + '</small></div>' +
+      sel('hsrc', [['api', t('hsrc_api')], ['uaq', t('hsrc_uaq')]], useApi() ? 'api' : 'uaq') + '</div>' +
+      '<div class="set"><div>' + esc(t('s_shift')) + '<small>' + esc(t('s_shift_help')) + '</small></div>' +
+      sel('shift', [-1, 0, 1, 2].map(x => [x, x === 0 ? t('shift_none') : (x > 0 ? '+' : '−') + Math.abs(x) + ' ' + (Math.abs(x) === 1 ? t('day1') : t('days2'))]), S.hijriShift) + '</div>' +
       '<div class="set"><div>' + esc(t('s_school')) + '<small>' + esc(t('s_school_help')) + '</small></div>' + sw('lay_school', S.layers.school) + '</div></div>';
     h += '<h2>' + esc(t('s_notify_before')) + '</h2><div class="card">' +
       '<div class="set"><div>' + esc(t('s_notify_places')) + '</div>' + sw('not_places', S.notify.places) + '</div>' +
@@ -398,10 +402,6 @@
       '<div class="set"><div>' + esc(t('s_school')) + '</div>' + sw('not_school', S.notify.school) + '</div></div>';
     h += '<h2>' + esc(t('s_notices')) + '</h2><div class="card">' +
       '<div class="set"><div>' + esc(t('s_hour')) + '</div>' + sel('hour', [7, 8, 9, 10, 11, 12, 18, 20].map(x => [x, x + ':00']), S.hour) + '</div>' +
-      '<div class="set"><div>' + esc(t('s_hsrc')) + '<small>' + esc(useApi() ? (hijriCache.t ? t('s_last') + ': ' + new Date(hijriCache.t).toLocaleDateString(LOCALE[lang]) : t(hijriErr ? 'hsrc_err' : 'hsrc_wait')) : t('hsrc_uaq_help')) + '</small></div>' +
-      sel('hsrc', [['api', t('hsrc_api')], ['uaq', t('hsrc_uaq')]], useApi() ? 'api' : 'uaq') + '</div>' +
-      '<div class="set"><div>' + esc(t('s_shift')) + '<small>' + esc(t('s_shift_help')) + '</small></div>' +
-      sel('shift', [-1, 0, 1, 2].map(x => [x, x === 0 ? t('shift_none') : (x > 0 ? '+' : '−') + Math.abs(x) + ' ' + (Math.abs(x) === 1 ? t('day1') : t('days2'))]), S.hijriShift) + '</div>' +
       '<div class="row" style="margin-top:8px"><button class="btn" id="btnNotif">' + esc(t('s_test')) + '</button></div>' +
       '<p class="note" id="notifInfo">' + esc(NATIVE ? t('s_native_info') : t('s_web_info')) + '</p></div>';
     h += '<h2>' + esc(t('s_backup')) + '</h2><div class="card">';
