@@ -5,3 +5,6 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 - Español, francés, inglés y árabe; calendario gregoriano, hegiriano o ambos.
 - Festivos, fiestas musulmanas y vacaciones escolares según los países y ciudades que añadas.
 - Si tenías una versión anterior, haz una copia y desinstálala antes de instalar esta.
+
+**0.0.2**
+- Escribe tu ciudad y la app la propone a partir de la tercera letra, sin tapar el teclado; al elegirla se rellenan el país y la región.

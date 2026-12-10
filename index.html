@@ -72,6 +72,10 @@
   .sw:checked::after { left:23px; }
   .note { color:var(--mute); font-size:.84rem; }
   .banner { background:#fff6e0; border:1px solid #f0d9a0; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:.9rem; }
+  #dlgPlace { margin-top:8px; max-height:calc(100% - 16px); }
+  .sug { max-height:190px; overflow:auto; }
+  .sug button { display:block; width:100%; text-align:start; background:#fff; border:1px solid var(--line); border-top:0; padding:8px 10px; color:var(--ink); }
+  .sug button small { color:var(--mute); display:block; }
   .empty { color:var(--mute); text-align:center; padding:26px 10px; }
   .ok { color:var(--mus); }
 </style>
@@ -116,14 +120,15 @@
 
 <dialog id="dlgPlace"><form method="dialog" id="formPlace">
   <h3 id="pTitle" style="margin:0 0 4px"></h3>
+  <label class="f" data-i18n="place_name"></label>
+  <input type="text" id="p_name" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+  <div id="p_sug" class="sug"></div>
   <label class="f" data-i18n="place_country"></label>
   <select id="p_country" required></select>
   <label class="f" data-i18n="place_region"></label>
   <select id="p_region"></select>
   <label class="f" data-i18n="place_academy"></label>
   <select id="p_academy"></select>
-  <label class="f" data-i18n="place_name"></label>
-  <input type="text" id="p_name" list="cityList" autocomplete="off"><datalist id="cityList"></datalist>
   <div class="note" id="p_status" style="margin-top:6px;white-space:pre-line"></div>
   <label class="f" data-i18n="place_locals"></label>
   <div id="p_locals"></div>

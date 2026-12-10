@@ -8,7 +8,7 @@
   const PLUGINS = (NATIVE && Capacitor.Plugins) || {};
   const LN = PLUGINS.LocalNotifications || null;
   const BF = PLUGINS.BackupFolder || null;
-  const VERSION = '0.0.1';
+  const VERSION = '0.0.2';
 
   const CAT_COLOR = { id: '#2456d6', coche: '#e07a00', seg: '#7b3fc4', cita: '#17936b', otro: '#6a7288' };
   const CAT_KEY = { id: 'cat_id', coche: 'cat_car', seg: 'cat_ins', cita: 'cat_appt', otro: 'cat_other' };
@@ -442,7 +442,7 @@
   $('fab').onclick = () => openForm(null, tab === 'cal' ? cal.sel : null);
 
   // ---------- Formulario de lugar ----------
-  let editPlace = null, tmpLocals = [];
+  let editPlace = null, tmpLocals = [], countryPicked = false;
   function countryList() {
     const codes = Array.from(new Set(F.NAGER.concat(F.EXTRA, ['FR', 'ES'])));
     return codes.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], LOCALE[lang]));
@@ -463,29 +463,87 @@
     $('p_status').textContent = t('place_status_' + placeStatus(p)) + (c ? ' · ' + t('place_city_ok') : (cc === 'ES' && $('p_name').value.trim() ? '\n' + t('place_city_none') : ''));
   }
   function openPlace(p) {
-    editPlace = p || null; tmpLocals = p ? (p.locals || []).map(l => Object.assign({}, l)) : [];
+    editPlace = p || null; countryPicked = !!p; tmpLocals = p ? (p.locals || []).map(l => Object.assign({}, l)) : [];
     $('pTitle').textContent = p ? t('place_edit') : t('place_new');
     $('p_academy').innerHTML = '<option value="">' + esc(t('choose')) + '</option>' + F.ACADEMIES.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + ' · ' + x[2] + '</option>').join('');
     $('p_academy').value = (p && p.academy) || '';
     $('p_country').innerHTML = '<option value="">' + esc(t('choose')) + '</option>' + countryList().map(c => '<option value="' + c[0] + '">' + esc(flag(c[0]) + ' ' + c[1]) + '</option>').join('');
     $('p_country').value = p ? p.country : '';
     fillRegions($('p_country').value, p ? p.region : '');
-    $('cityList').innerHTML = Object.keys(F.ES_CITIES).sort().map(n => '<option value="' + esc(n) + '">').join('');
+    hideSug();
     $('p_name').value = p ? (p.name || '') : ''; $('p_ldate').value = ''; $('p_lname').value = '';
     $('p_del').style.display = p ? '' : 'none';
     drawLocals(); updatePStatus(); $('dlgPlace').showModal();
   }
-  $('p_country').addEventListener('change', async () => {
+  async function countryChanged() {
     const cc = $('p_country').value; fillRegions(cc, ''); updatePStatus();
     if (!F.NAGER.includes(cc) || cc === 'FR') return;
     await fetchNager(cc, today0().getFullYear()); fillRegions(cc, $('p_region').value); updatePStatus();
-  });
+  }
+  $('p_country').addEventListener('change', () => { countryPicked = !!$('p_country').value; hideSug(); countryChanged(); });
+
+  // ---------- Sugerencias de ciudad (a partir de la tercera letra) ----------
+  let sugList = [], sugSeq = 0, tSug = 0;
+  function hideSug() { clearTimeout(tSug); sugSeq++; sugList = []; $('p_sug').innerHTML = ''; }
+  async function getJson(url) {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+    try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(to); }
+  }
+  // Francia: geo.api.gouv.fr (da el departamento, y con él la académie)
+  async function searchFr(q) {
+    const r = await getJson('https://geo.api.gouv.fr/communes?fields=nom,codeDepartement&boost=population&limit=8&nom=' + encodeURIComponent(q));
+    return r.map(c => ({ name: c.nom, country: 'FR', region: '', academy: F.academyOfDept(c.codeDepartement), info: c.codeDepartement }));
+  }
+  // Resto de países: Open-Meteo (datos de GeoNames)
+  async function searchWorld(q, cc) {
+    const r = await getJson('https://geocoding-api.open-meteo.com/v1/search?count=10&language=' + (lang === 'ar' ? 'en' : lang) + (cc ? '&countryCode=' + cc : '') + '&name=' + encodeURIComponent(q));
+    return (r.results || []).filter(c => c.country_code && String(c.feature_code || '').startsWith('PPL') && (cc || c.country_code !== 'FR'))
+      .map(c => ({ name: c.name, country: c.country_code, region: c.country_code === 'ES' ? F.esRegionOf(c.admin1) : '', academy: '', info: c.admin1 || '' }));
+  }
+  function showSug(list) {
+    const seen = {};
+    sugList = list.filter(c => { const k = c.country + F.norm(c.name) + (c.country === 'ES' ? c.region : c.academy); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 8);
+    $('p_sug').innerHTML = sugList.map((c, i) => '<button type="button" data-sug="' + i + '">' + esc(flag(c.country) + ' ' + c.name) + '<small>' + esc((c.info ? c.info + ' · ' : '') + countryName(c.country)) + '</small></button>').join('');
+  }
+  function suggest() {
+    const q = $('p_name').value.trim(), cc = $('p_country').value, auto = !countryPicked;
+    hideSug();
+    if (q.length < 3) return;
+    const only = auto ? '' : cc, seq = sugSeq, local = F.localCities(q, only);
+    showSug(local);
+    tSug = setTimeout(async () => {
+      const jobs = [];
+      if (!only || only === 'FR') jobs.push(searchFr(q));
+      if (only !== 'FR') jobs.push(searchWorld(q, only));
+      const res = (await Promise.all(jobs.map(j => j.catch(() => [])))).map(l => l.slice());
+      if (seq !== sugSeq) return;
+      const mixed = [];
+      for (let i = 0; i < 10; i++) res.slice().reverse().forEach(l => { if (l[i]) mixed.push(l[i]); });
+      // los datos del servicio primero para las ciudades conocidas: llevan provincia o departamento
+      const known = local.map(k => mixed.find(m => m.country === k.country && F.norm(m.name) === F.norm(k.name)) || k);
+      showSug(known.concat(mixed));
+    }, 250);
+  }
+  function pickSug(c) {
+    hideSug(); $('p_name').value = c.name; $('p_name').blur();
+    const changed = $('p_country').value !== c.country;
+    if (!Array.from($('p_country').options).some(o => o.value === c.country)) $('p_country').add(new Option(flag(c.country) + ' ' + countryName(c.country), c.country));
+    $('p_country').value = c.country;
+    if (changed) countryChanged(); else fillRegions(c.country, c.region);
+    if (c.region) $('p_region').value = c.region;
+    if (c.country === 'FR') $('p_academy').value = c.academy;
+    updatePStatus();
+  }
+  $('p_sug').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pickSug(sugList[+b.dataset.sug]); });
+  $('p_name').addEventListener('focus', () => setTimeout(() => $('p_name').scrollIntoView({ block: 'nearest' }), 300));
+  $('p_name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (sugList.length) pickSug(sugList[0]); else $('p_name').blur(); } });
   $('p_region').addEventListener('change', updatePStatus);
   $('p_name').addEventListener('input', () => {
+    suggest();
     const c = F.spanishCity($('p_name').value);
-    if (c) { if ($('p_country').value !== 'ES') { $('p_country').value = 'ES'; } fillRegions('ES', c.region); $('p_region').value = c.region; }
+    if (c && (!countryPicked || $('p_country').value === 'ES')) { $('p_country').value = 'ES'; fillRegions('ES', c.region); $('p_region').value = c.region; }
     const ac = F.frenchAcademy($('p_name').value);
-    if (!c && ac && ['', 'FR'].includes($('p_country').value)) { $('p_country').value = 'FR'; fillRegions('FR', ''); $('p_academy').value = ac; }
+    if (!c && ac && (!countryPicked || $('p_country').value === 'FR')) { $('p_country').value = 'FR'; fillRegions('FR', ''); $('p_academy').value = ac; }
     updatePStatus();
   });
   $('p_ladd').onclick = () => {
@@ -494,6 +552,7 @@
   };
   $('p_locals').addEventListener('click', e => { if (e.target.dataset.ldel !== undefined) { tmpLocals.splice(+e.target.dataset.ldel, 1); drawLocals(); } });
   $('p_cancel').onclick = () => $('dlgPlace').close();
+  $('dlgPlace').addEventListener('close', hideSug);
   $('p_del').onclick = () => {
     if (editPlace && confirm(t('confirm_place_del', [placeLabel(editPlace)]))) { state.settings.places = state.settings.places.filter(p => p.id !== editPlace.id); save(); $('dlgPlace').close(); render(); }
   };

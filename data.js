@@ -115,6 +115,22 @@
     return a ? a[0] : '';
   }
 
+  // Departamentos franceses de cada académie (Córcega y ultramar no están en la lista de académies)
+  const DEPTS = { besancon: '25 39 70 90', bordeaux: '24 33 40 47 64', clermont: '03 15 43 63', dijon: '21 58 71 89', grenoble: '07 26 38 73 74', limoges: '19 23 87', lyon: '01 42 69', poitiers: '16 17 79 86',
+    aix: '04 05 13 84', amiens: '02 60 80', lille: '59 62', nancy: '54 55 57 88', nantes: '44 49 53 72 85', nice: '06 83', normandie: '14 27 50 61 76', orleans: '18 28 36 37 41 45', reims: '08 10 51 52', rennes: '22 29 35 56', strasbourg: '67 68',
+    creteil: '77 93 94', montpellier: '11 30 34 48 66', paris: '75', toulouse: '09 12 31 32 46 65 81 82', versailles: '78 91 92 95' };
+  function academyOfDept(code) { return Object.keys(DEPTS).find(a => DEPTS[a].split(' ').includes(code)) || ''; }
+  // Nombre de la comunidad (en es/fr/en) -> código ISO
+  const ES_ADMIN = [['andalu', 'ES-AN'], ['aragon', 'ES-AR'], ['asturi', 'ES-AS'], ['cantabri', 'ES-CB'], ['ceuta', 'ES-CE'], ['mancha', 'ES-CM'], ['leon', 'ES-CL'], ['canar', 'ES-CN'], ['catal', 'ES-CT'], ['tremadur', 'ES-EX'], ['galic', 'ES-GA'], ['balear', 'ES-IB'], ['murci', 'ES-MC'], ['madrid', 'ES-MD'], ['melilla', 'ES-ML'], ['navarr', 'ES-NC'], ['vasc', 'ES-PV'], ['basque', 'ES-PV'], ['rioja', 'ES-RI'], ['valenc', 'ES-VC']];
+  function esRegionOf(admin) { const n = norm(admin), x = ES_ADMIN.find(a => n.includes(a[0])); return x ? x[1] : ''; }
+  // Ciudades conocidas sin internet que empiezan por lo escrito
+  function localCities(text, cc) {
+    const n = norm(text), out = [];
+    if (!cc || cc === 'ES') Object.keys(ES_CITIES).forEach(k => { if (norm(k).startsWith(n)) out.push({ name: k, country: 'ES', region: ES_CITIES[k][0], academy: '' }); });
+    if (!cc || cc === 'FR') ACADEMIES.forEach(a => { const name = a[1].split(' (')[0]; if (norm(name).startsWith(n)) out.push({ name, country: 'FR', region: '', academy: a[0] }); });
+    return out;
+  }
+
   // ---------- Lugares ----------
   // Países con datos en Nager.Date (https://date.nager.at)
   const NAGER = 'AD AL AR AT AU AX BA BB BE BG BJ BO BR BS BW BY BZ CA CD CH CL CN CO CR CU CY CZ DE DK DO EC EE EG ES FI FO FR GA GB GD GE GG GI GL GM GR GT GY HN HR HT HU ID IE IM IS IT JE JM JP KR KZ LI LS LT LU LV MA MC MD ME MG MK MT MX MZ NA NE NG NI NL NO NZ PA PE PG PL PR PT PY RO RS RU SE SG SI SJ SK SM SR SV TN TR UA US UY VA VE VN ZA'.split(' ');
@@ -165,6 +181,6 @@
     return city.locals.map(l => ({ date: typeof l[0] === 'number' ? ymd(addDays(E, l[0])) : y + '-' + l[0], name: l[1], approx: !!l[2] }));
   }
 
-  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, SCHOOL_ES, ACADEMIES, frenchAcademy, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG, ES_CITIES, spanishCity, cityLocals };
+  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, SCHOOL_ES, ACADEMIES, frenchAcademy, academyOfDept, esRegionOf, localCities, norm, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG, ES_CITIES, spanishCity, cityLocals };
   if (typeof module !== 'undefined') module.exports = root.Festivos;
 })(typeof window !== 'undefined' ? window : globalThis);
