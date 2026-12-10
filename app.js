@@ -28,7 +28,7 @@
   const LOCALE = { es: 'es', fr: 'fr', en: 'en-GB', ar: 'ar-u-nu-latn' };
 
   const defaults = () => ({
-    lang: 'auto', calMode: 'greg', hijriShift: 0, hour: 9,
+    lang: 'auto', calMode: 'greg', hijriShift: 0, hijriSource: 'api', hour: 9,
     places: [],
     layers: { mus: false, school: true }, school: { academy: '', zone: '' },
     notify: { places: false, mus: false, school: false }, backup: { uri: '', name: '', last: '', dayCopy: '' }
@@ -113,6 +113,7 @@
   let tBackup = 0, tSched = 0;
   function save() {
     persist(); holCache = {};
+    setTimeout(() => { applyHijriTable(); refreshHijri(); }, 0);
     clearTimeout(tBackup); tBackup = setTimeout(backupNow, 1500);
     clearTimeout(tSched); tSched = setTimeout(scheduleAll, 800);
   }
@@ -170,6 +171,33 @@
     if (!mine.length) return { status: p.region ? 'sch_none' : 'sch_need_region' };
     return { key: p.country + (p.region || ''), list: mine.map(h => [h.names[lang] || h.names.en || Object.values(h.names)[0] || t('s_school'), h.start, ymd(addDays(parse(h.end), 1))]) };
   }
+
+  // ---------- Fecha hegiriana desde AlAdhan (método HJCoSA: anuncios de Arabia Saudí) ----------
+  const HKEY = 'recordatorios-hijri';
+  let hijriCache = { t: 0, days: {} }, hijriBusy = false, hijriErr = false;
+  try { hijriCache = JSON.parse(localStorage.getItem(HKEY)) || hijriCache; } catch (e) {}
+  const useApi = () => state.settings.hijriSource !== 'uaq';
+  function applyHijriTable() { F.setHijriTable(useApi() ? hijriCache.days : {}); holCache = {}; }
+  // Se vuelve a pedir una vez al día, así los cambios de fin de mes llegan solos.
+  async function refreshHijri() {
+    const S = state.settings;
+    if (!useApi() || !(S.layers.mus || S.calMode !== 'greg') || hijriBusy || Date.now() - hijriCache.t < 864e5) return;
+    hijriBusy = true; hijriErr = false;
+    try {
+      const now = today0(), days = Object.assign({}, hijriCache.days);
+      for (let i = -2; i <= 13; i++) {
+        const m = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        const r = await fetch('https://api.aladhan.com/v1/gToHCalendar/' + (m.getMonth() + 1) + '/' + m.getFullYear() + '?calendarMethod=HJCoSA');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        (await r.json()).data.forEach(x => { days[x.gregorian.date.split('-').reverse().join('-')] = [+x.hijri.year, +x.hijri.month.number, +x.hijri.day]; });
+      }
+      hijriCache = { t: Date.now(), days };
+      try { localStorage.setItem(HKEY, JSON.stringify(hijriCache)); } catch (e) {}
+      applyHijriTable(); render(); scheduleAll();
+    } catch (e) { console.warn('hijri', e); hijriErr = true; if (document.querySelector('#hsrc')) render(); }
+    hijriBusy = false;
+  }
+  applyHijriTable();
 
   async function refreshNager() {
     const y = today0().getFullYear(), jobs = [];
@@ -370,6 +398,8 @@
       '<div class="set"><div>' + esc(t('s_school')) + '</div>' + sw('not_school', S.notify.school) + '</div></div>';
     h += '<h2>' + esc(t('s_notices')) + '</h2><div class="card">' +
       '<div class="set"><div>' + esc(t('s_hour')) + '</div>' + sel('hour', [7, 8, 9, 10, 11, 12, 18, 20].map(x => [x, x + ':00']), S.hour) + '</div>' +
+      '<div class="set"><div>' + esc(t('s_hsrc')) + '<small>' + esc(useApi() ? (hijriCache.t ? t('s_last') + ': ' + new Date(hijriCache.t).toLocaleDateString(LOCALE[lang]) : t(hijriErr ? 'hsrc_err' : 'hsrc_wait')) : t('hsrc_uaq_help')) + '</small></div>' +
+      sel('hsrc', [['api', t('hsrc_api')], ['uaq', t('hsrc_uaq')]], useApi() ? 'api' : 'uaq') + '</div>' +
       '<div class="set"><div>' + esc(t('s_shift')) + '<small>' + esc(t('s_shift_help')) + '</small></div>' +
       sel('shift', [-1, 0, 1, 2].map(x => [x, x === 0 ? t('shift_none') : (x > 0 ? '+' : '−') + Math.abs(x) + ' ' + (Math.abs(x) === 1 ? t('day1') : t('days2'))]), S.hijriShift) + '</div>' +
       '<div class="row" style="margin-top:8px"><button class="btn" id="btnNotif">' + esc(t('s_test')) + '</button></div>' +
@@ -599,6 +629,7 @@
     else if (x.id === 'lay_school') { S.layers.school = x.checked; save(); refreshNager(); }
     else if (x.id && x.id.startsWith('not_')) { S.notify[x.id.slice(4)] = x.checked; save(); }
     else if (x.id === 'hour') { S.hour = +x.value; save(); }
+    else if (x.id === 'hsrc') { S.hijriSource = x.value; applyHijriTable(); save(); render(); }
     else if (x.id === 'shift') { S.hijriShift = +x.value; save(); render(); }
     else if (x.id === 'fileImp' && x.files[0]) { const r = new FileReader(); r.onload = () => importText(String(r.result)); r.readAsText(x.files[0]); x.value = ''; }
   });
@@ -713,11 +744,11 @@
   }
 
   // ---------- Arranque ----------
-  applyLang(); fillStatic(); render(); refreshNager();
+  applyLang(); fillStatic(); render(); refreshNager(); refreshHijri();
   if (NATIVE) { scheduleAll(); setTimeout(backupNow, 3000); }
   else if ('Notification' in window && Notification.permission === 'granted') {
     const d = dueToday().filter(x => x.n <= 1);
     if (d.length) { try { new Notification('Recordatorios', { body: d.map(x => x.it.title + ' (' + whenText(addDays(today0(), x.n)) + ')').join('\n') }); } catch (e) {} }
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); refreshNager(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); refreshNager(); refreshHijri(); } });
 })();

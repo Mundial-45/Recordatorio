@@ -13,3 +13,4 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 - Solo Aíd al-Fitr y Aíd al-Adha aparecen como fiestas; el resto, como conmemoraciones. Se añaden los diez primeros días de Dhu al-Hiyya y se quita el Mawlid.
 - Corregido: los recordatorios vuelven a mostrar su categoría y hora.
 - Las fiestas musulmanas vienen desactivadas; se activan en Ajustes.
+- La fecha hegiriana se actualiza sola desde AlAdhan (anuncios de Arabia Saudí), con corrección +1/−1 para otros países.

@@ -41,7 +41,12 @@
     { m: 9, d: 1, key: 'mus.ramadan' }, { m: 9, d: 27, key: 'mus.qadr' }, { m: 10, d: 1, key: 'mus.fitr', eid: true }, { m: 12, d: 1, key: 'mus.ten', len: 10 }, { m: 12, d: 9, key: 'mus.arafat' }, { m: 12, d: 10, key: 'mus.adha', eid: true }
   ];
   let numFmt = null; const nameFmts = {};
+  // Días descargados de la API (iso -> [año, mes, día]); fuera de ellos se calcula con Umm al-Qura.
+  let hijriTable = {};
+  function setHijriTable(tb) { hijriTable = tb || {}; }
   function hijriParts(date, shift) {
+    const k = hijriTable[ymd(addDays(date, -(shift || 0)))];
+    if (k) return { y: k[0], m: k[1], d: k[2] };
     try {
       if (!numFmt) numFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' });
       const p = { d: 0, m: 0, y: 0 };
@@ -181,6 +186,6 @@
     return city.locals.map(l => ({ date: typeof l[0] === 'number' ? ymd(addDays(E, l[0])) : y + '-' + l[0], name: l[1], approx: !!l[2] }));
   }
 
-  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, SCHOOL_ES, ACADEMIES, frenchAcademy, academyOfDept, esRegionOf, localCities, norm, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG, ES_CITIES, spanishCity, cityLocals };
+  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, setHijriTable, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, SCHOOL_ES, ACADEMIES, frenchAcademy, academyOfDept, esRegionOf, localCities, norm, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG, ES_CITIES, spanishCity, cityLocals };
   if (typeof module !== 'undefined') module.exports = root.Festivos;
 })(typeof window !== 'undefined' ? window : globalThis);
