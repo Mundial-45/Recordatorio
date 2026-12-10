@@ -14,3 +14,6 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 
 **0.0.4**
 - Corregidos los nombres de los meses hegirianos: en algunos teléfonos salían como meses gregorianos ("juin", "juillet"). Ahora la app trae sus propios nombres en español, francés, inglés y árabe.
+
+**0.0.5**
+- Corregido el fallo del APK que dejaba la pantalla en blanco al abrir la app.
