@@ -17,3 +17,6 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 
 **0.0.5**
 - Corregido el fallo del APK que dejaba la pantalla en blanco al abrir la app.
+
+**0.0.6**
+- Al elegir una carpeta que ya tiene una copia (por ejemplo, tras reinstalar), la app ofrece restaurarla en vez de sobrescribirla. La copia anterior se guarda aparte.

@@ -8,7 +8,7 @@
   const PLUGINS = (NATIVE && Capacitor.Plugins) || {};
   const LN = PLUGINS.LocalNotifications || null;
   const BF = PLUGINS.BackupFolder || null;
-  const VERSION = '0.0.5';
+  const VERSION = '0.0.6';
 
   const CAT_COLOR = { id: '#2456d6', coche: '#e07a00', seg: '#7b3fc4', cita: '#17936b', otro: '#6a7288' };
   const CAT_KEY = { id: 'cat_id', coche: 'cat_car', seg: 'cat_ins', cita: 'cat_appt', otro: 'cat_other' };
@@ -569,8 +569,24 @@
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   async function pickFolder() {
-    try { const r = await BF.pickFolder(); state.settings.backup.uri = r.uri; state.settings.backup.name = r.name || ''; state.settings.backup.dayCopy = ''; persist(); await backupNow(true); render(); }
+    try {
+      const r = await BF.pickFolder();
+      await offerRestore(r.uri); // antes de escribir nada: la carpeta puede tener la copia de una instalación anterior
+      state.settings.backup.uri = r.uri; state.settings.backup.name = r.name || ''; state.settings.backup.dayCopy = ''; persist(); await backupNow(true); render();
+    }
     catch (e) { if (!/cancel/i.test(e.message || '')) alert(t('bk_pick_err', [e.message || e])); }
+  }
+  // Si la carpeta ya tiene una copia con otros datos, se guarda aparte y se ofrece restaurarla. Si algo falla, no se cambia de carpeta.
+  async function offerRestore(uri) {
+    const l = await BF.listFiles({ uri });
+    if (!(l.files || []).includes('recordatorios-backup.json')) return;
+    const text = (await BF.readFile({ uri, name: 'recordatorios-backup.json' })).text;
+    let items = null;
+    try { items = JSON.parse(text).items; } catch (e) {}
+    if (Array.isArray(items) && (!items.length || JSON.stringify(items) === JSON.stringify(state.items))) return;
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    await BF.writeFile({ uri, name: 'recordatorios-anterior-' + stamp + '.json', text });
+    importText(text);
   }
   async function backupNow(manual) {
     const b = state.settings.backup; if (!BF || !b.uri) return;
