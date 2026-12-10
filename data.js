@@ -85,6 +85,36 @@
     ['creteil', 'Créteil', 'C'], ['montpellier', 'Montpellier', 'C'], ['paris', 'Paris', 'C'], ['toulouse', 'Toulouse', 'C'], ['versailles', 'Versailles', 'C']
   ];
 
+  // Vacaciones escolares de España 2026-2027, mismo formato (start = primer día libre, end = día de reanudación).
+  // La Rioja: Resolución 34/2026 (BOR de 16/04/2026). Las demás: tabla de micole.net consultada el 10/12/2026 (orientativas;
+  // en Andalucía son las de Cádiz y en Navarra y País Vasco cambian según el centro). Sin datos: Asturias, Cantabria, Ceuta y Melilla.
+  const esYear = (nA, nB, sA, sB, ete) => [['sch.es_noel', nA, nB], ['sch.es_ss', sA, sB], ['sch.es_ete', ete, '']];
+  const SCHOOL_ES = {
+    'ES-AN': esYear('2026-12-23', '2027-01-09', '2027-03-22', '2027-03-29', '2027-06-24'),
+    'ES-AR': esYear('2026-12-23', '2027-01-07', '2027-03-25', '2027-04-03', '2027-06-19'),
+    'ES-CL': esYear('2026-12-23', '2027-01-11', '2027-03-20', '2027-03-31', '2027-06-25'),
+    'ES-CM': esYear('2026-12-23', '2027-01-09', '2027-03-22', '2027-03-30', '2027-06-23'),
+    'ES-CN': esYear('2026-12-22', '2027-01-08', '2027-03-22', '2027-03-27', '2027-06-23'),
+    'ES-CT': esYear('2026-12-22', '2027-01-08', '2027-03-20', '2027-03-30', '2027-06-22'),
+    'ES-EX': esYear('2026-12-23', '2027-01-08', '2027-03-22', '2027-03-30', '2027-06-19'),
+    'ES-GA': esYear('2026-12-22', '2027-01-08', '2027-03-22', '2027-03-30', '2027-06-22'),
+    'ES-IB': esYear('2026-12-23', '2027-01-07', '2027-03-25', '2027-04-05', '2027-06-19'),
+    'ES-MC': esYear('2026-12-23', '2027-01-07', '2027-03-22', '2027-03-30', '2027-06-23'),
+    'ES-MD': esYear('2026-12-23', '2027-01-09', '2027-03-19', '2027-03-30', '2027-06-19'),
+    'ES-NC': esYear('2026-12-23', '2027-01-11', '2027-03-25', '2027-04-05', '2027-06-23'),
+    'ES-PV': esYear('2026-12-24', '2027-01-07', '2027-03-25', '2027-03-30', '2027-06-19'),
+    'ES-RI': esYear('2026-12-23', '2027-01-07', '2027-03-25', '2027-04-03', '2027-06-23'),
+    'ES-VC': esYear('2026-12-22', '2027-01-07', '2027-03-25', '2027-04-06', '2027-06-19')
+  };
+  // Ciudad francesa -> academia (solo las más habituales; si no está, se elige a mano)
+  const FR_ALIAS = { perigueux: 'bordeaux', bergerac: 'bordeaux', sarlat: 'bordeaux', pau: 'bordeaux', bayonne: 'bordeaux', agen: 'bordeaux', marseille: 'aix', avignon: 'aix', caen: 'normandie', rouen: 'normandie', lehavre: 'normandie', tours: 'orleans', metz: 'nancy', saintetienne: 'lyon', brest: 'rennes', angers: 'nantes', lemans: 'nantes', perpignan: 'montpellier', nimes: 'montpellier', toulon: 'nice', annecy: 'grenoble', mulhouse: 'strasbourg' };
+  function frenchAcademy(name) {
+    const n = norm(name); if (!n) return '';
+    if (FR_ALIAS[n]) return FR_ALIAS[n];
+    const a = ACADEMIES.find(x => x[0] === n || norm(x[1].split(' (')[0]) === n);
+    return a ? a[0] : '';
+  }
+
   // ---------- Lugares ----------
   // Países con datos en Nager.Date (https://date.nager.at)
   const NAGER = 'AD AL AR AT AU AX BA BB BE BG BJ BO BR BS BW BY BZ CA CD CH CL CN CO CR CU CY CZ DE DK DO EC EE EG ES FI FO FR GA GB GD GE GG GI GL GM GR GT GY HN HR HT HU ID IE IM IS IT JE JM JP KR KZ LI LS LT LU LV MA MC MD ME MG MK MT MX MZ NA NE NG NI NL NO NZ PA PE PG PL PR PT PY RO RS RU SE SG SI SJ SK SM SR SV TN TR UA US UY VA VE VN ZA'.split(' ');
@@ -135,6 +165,6 @@
     return city.locals.map(l => ({ date: typeof l[0] === 'number' ? ymd(addDays(E, l[0])) : y + '-' + l[0], name: l[1], approx: !!l[2] }));
   }
 
-  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, ACADEMIES, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG, ES_CITIES, spanishCity, cityLocals };
+  root.Festivos = { ymd, parse, addDays, easter, franceHolidays, riojaHolidays, muslimHolidays, hijriParts, hijriMonthName, hijriMonthStart, hijriMonthLength, SCHOOL, SCHOOL_ES, ACADEMIES, frenchAcademy, NAGER, EXTRA, ES_REGIONS, ES_LANG, FR_LANG, ES_CITIES, spanishCity, cityLocals };
   if (typeof module !== 'undefined') module.exports = root.Festivos;
 })(typeof window !== 'undefined' ? window : globalThis);

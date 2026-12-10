@@ -20,3 +20,5 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 
 **0.0.6**
 - Al elegir una carpeta que ya tiene una copia (por ejemplo, tras reinstalar), la app ofrece restaurarla en vez de sobrescribirla. La copia anterior se guarda aparte.
+- Ya no vienen ciudades de serie: añades las tuyas.
+- Las vacaciones escolares salen según cada lugar: Francia (por académie), España (por comunidad) y otros países cuando hay datos.

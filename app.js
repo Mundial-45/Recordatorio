@@ -29,11 +29,8 @@
 
   const defaults = () => ({
     lang: 'auto', calMode: 'greg', hijriShift: 0, hour: 9,
-    places: [
-      { id: 'p1', country: 'FR', region: '', name: 'Périgueux', locals: [] },
-      { id: 'p2', country: 'ES', region: 'ES-RI', name: 'Logroño', locals: [] }
-    ],
-    layers: { mus: true, school: true }, school: { academy: 'bordeaux', zone: 'A' },
+    places: [],
+    layers: { mus: true, school: true }, school: { academy: '', zone: '' },
     notify: { places: false, mus: false, school: false }, backup: { uri: '', name: '', last: '', dayCopy: '' }
   });
   let state = { items: [], settings: defaults() };
@@ -44,9 +41,6 @@
       const old = s.settings || {}, d = defaults();
       Object.keys(d).forEach(k => { if (old[k] !== undefined) d[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? Object.assign(d[k], old[k]) : old[k]; });
       if (!old.places && old.layers) { // migración de la versión 1
-        d.places = [];
-        if (old.layers.fr !== false) d.places.push(defaults().places[0]);
-        if (old.layers.es !== false) d.places.push(defaults().places[1]);
         d.layers = { mus: old.layers.mus !== false, school: old.layers.school !== false };
         d.notify = { places: !!((old.notify || {}).fr || (old.notify || {}).es), mus: !!(old.notify || {}).mus, school: !!(old.notify || {}).school };
       }
@@ -58,6 +52,10 @@
     const c = p.country === 'ES' ? F.spanishCity(p.name) : null;
     if (c && p.locals) p.locals = p.locals.filter(l => !c.locals.some(x => typeof x[0] === 'string' && x[0] === l.md));
   });
+
+  // Hasta 0.0.5 la academia era un ajuste general: pasa a cada lugar francés.
+  function migrateSchool() { const s = state.settings; s.places.forEach(p => { if (p.country === 'FR' && p.academy === undefined) p.academy = (s.school && s.school.academy) || ''; }); }
+  migrateSchool();
 
   let nager = {};
   try { nager = JSON.parse(localStorage.getItem(NKEY) || '{}'); } catch (e) {}
@@ -142,9 +140,41 @@
     } catch (e) { if (!(c && c.data)) nager[key] = { t: Date.now(), err: true }; }
     try { localStorage.setItem(NKEY, JSON.stringify(nager)); } catch (e) {}
   }
+  // Vacaciones escolares de otros países: OpenHolidays (Francia y España van dentro de la app)
+  const remoteSchool = cc => cc !== 'FR' && cc !== 'ES';
+  async function fetchSchool(cc) {
+    const key = 'oh-' + cc, c = nager[key];
+    try {
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(() => ctl && ctl.abort(), 15000);
+      const r = await fetch('https://openholidaysapi.org/SchoolHolidays?countryIsoCode=' + cc + '&validFrom=' + ymd(addDays(today0(), -90)) + '&validTo=' + ymd(addDays(today0(), 700)), ctl ? { signal: ctl.signal } : {});
+      clearTimeout(to);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      if (!Array.isArray(data)) throw new Error('formato');
+      nager[key] = { t: Date.now(), data: data.map(h => ({ start: h.startDate, end: h.endDate, all: !!h.nationwide, subs: (h.subdivisions || []).map(x => x.code), names: (h.name || []).reduce((o, n) => { o[String(n.language).toLowerCase()] = n.text; return o; }, {}) })) };
+    } catch (e) { if (!(c && c.data)) nager[key] = { t: Date.now(), err: true }; }
+    try { localStorage.setItem(NKEY, JSON.stringify(nager)); } catch (e) {}
+  }
+  // Periodos [nombre, primer día libre, reanudación] de un lugar; status explica por qué no hay.
+  function schoolOf(p) {
+    if (p.country === 'FR') { const a = F.ACADEMIES.find(q => q[0] === p.academy); return a ? { key: 'FR' + a[2], list: F.SCHOOL[a[2]].map(s => [t(s[0]), s[1], s[2]]) } : { status: 'sch_need_academy' }; }
+    if (p.country === 'ES') {
+      if (!p.region) return { status: 'sch_need_region' };
+      const l = F.SCHOOL_ES[p.region];
+      return l ? { key: p.region, approx: p.region !== 'ES-RI', list: l.map(s => [t(s[0]), s[1], s[2]]) } : { status: 'sch_none' };
+    }
+    const c = nager['oh-' + p.country];
+    if (!c || !c.data) return { status: c && c.err ? 'sch_err' : 'sch_wait' };
+    if (!c.data.length) return { status: 'sch_none' };
+    const mine = c.data.filter(h => h.all || !h.subs.length || (p.region && h.subs.some(x => x === p.region || x.startsWith(p.region + '-'))));
+    if (!mine.length) return { status: p.region ? 'sch_none' : 'sch_need_region' };
+    return { key: p.country + (p.region || ''), list: mine.map(h => [h.names[lang] || h.names.en || Object.values(h.names)[0] || t('s_school'), h.start, ymd(addDays(parse(h.end), 1))]) };
+  }
+
   async function refreshNager() {
     const y = today0().getFullYear(), jobs = [];
     state.settings.places.forEach(p => { if (!builtIn(p)) [y, y + 1].forEach(yy => { const c = nager[nagerKey(p.country, yy)]; if (!c || (c.err && Date.now() - c.t > 6e4) || !c.data) jobs.push(fetchNager(p.country, yy)); else if (Date.now() - c.t > 30 * 864e5) jobs.push(fetchNager(p.country, yy)); }); });
+    if (state.settings.layers.school) Array.from(new Set(state.settings.places.map(p => p.country).filter(remoteSchool))).forEach(cc => { const c = nager['oh-' + cc]; if (!c || (c.err && Date.now() - c.t > 6e4) || (c.data && Date.now() - c.t > 30 * 864e5)) jobs.push(fetchSchool(cc)); });
     if (!jobs.length) return;
     await Promise.all(jobs); holCache = {}; render(); scheduleAll();
   }
@@ -211,10 +241,17 @@
     for (let y = from.getFullYear(); y <= to.getFullYear(); y++) {
       holidaysOfYear(y).forEach(h => { const d = parse(h.date); if (d >= from && d <= to) ev.push({ kind: h.kind, color: h.color, date: d, title: h.name, sub: h.sub, pid: h.pid }); });
     }
-    if (S.layers.school && F.SCHOOL[S.school.zone]) {
-      F.SCHOOL[S.school.zone].forEach(s => {
-        const st = parse(s[1]), en = s[2] ? addDays(parse(s[2]), -1) : null;
-        if ((st >= from && st <= to) || (en && st < from && en >= from)) ev.push({ kind: 'school', color: SCHOOL_COLOR, date: st < from ? from : st, start: st, endDate: en, title: t(s[0]) });
+    if (S.layers.school) {
+      const seen = {};
+      S.places.forEach(p => {
+        const sc = schoolOf(p);
+        if (!sc.list || seen[sc.key]) return;
+        seen[sc.key] = 1;
+        const sub = placeLabel(p) + (sc.approx ? ' · ' + t('sch_approx') : '');
+        sc.list.forEach(x => {
+          const st = parse(x[1]), en = x[2] ? addDays(parse(x[2]), -1) : null;
+          if ((st >= from && st <= to) || (en && st < from && en >= from)) ev.push({ kind: 'school', color: SCHOOL_COLOR, date: st < from ? from : st, start: st, endDate: en, title: x[0], sub });
+        });
       });
     }
     return ev.sort((a, b) => a.date - b.date || (a.time || '').localeCompare(b.time || ''));
@@ -230,6 +267,7 @@
     let sub = '';
     if (e.kind === 'item') sub = t(CAT_KEY[e.cat] || 'cat_other') + (e.time ? ' · ' + e.time : '') + (e.item.repeat && e.item.repeat !== 'none' ? ' · ' + t('repeats') : '');
     else if (e.kind === 'school') sub = e.endDate ? t('from_to', [dateStr(e.start), dateStr(e.endDate)]) : t('from_only', [dateStr(e.start)]);
+    if (e.kind === 'school') sub += ' · ' + e.sub;
     else if (e.kind === 'mus') sub = hijriText(e.date, true);
     else sub = e.sub || '';
     const hot = e.kind === 'item' && dayDiff(today0(), e.date) <= 7;
@@ -253,6 +291,7 @@
     if (due.length) h += '<div class="banner"><b>' + esc(t('today_look')) + '</b><br>' + due.map(x => esc(x.it.title) + ' (' + esc(whenText(addDays(tt, x.n))) + ')').join('<br>') + '</div>';
     if (over.length) { h += '<h2>' + esc(t('overdue')) + '</h2>'; over.forEach(i => { h += evHtml({ kind: 'item', cat: i.cat, color: CAT_COLOR[i.cat], date: parse(i.date), title: i.title, item: i, time: i.time }).replace('class="ev ', 'class="ev over '); }); }
     h += '<div class="chips">' + [[30, 'd30'], [90, 'd90'], [180, 'd180'], [365, 'y1']].map(x => '<button class="chip' + (agendaDays === x[0] ? ' on' : '') + '" data-days="' + x[0] + '">' + esc(t(x[1])) + '</button>').join('') + '</div>';
+    if (!state.settings.places.length) h += '<div class="card"><div class="note">' + esc(t('no_places')) + '</div><div style="margin-top:8px"><button class="btn pri" id="btnAddPlace">' + esc(t('s_add_place')) + '</button></div></div>';
     const ev = events(tt, addDays(tt, agendaDays));
     if (!ev.length) h += '<div class="empty">' + esc(t('empty_period')) + '</div>';
     let last = '';
@@ -317,12 +356,11 @@
     h += '<h2>' + esc(t('s_places')) + '</h2><div class="card">';
     S.places.forEach(p => {
       const st = placeStatus(p);
-      h += '<div class="plc" data-place="' + p.id + '"><div class="nm"><b>' + esc(placeLabel(p)) + '</b><small>' + esc(p.region ? p.region + ' · ' : '') + esc(t('place_status_' + st)) + (p.locals && p.locals.length ? ' · +' + p.locals.length : '') + '</small></div><button class="btn" data-editplace="' + p.id + '">' + esc(t('edit')) + '</button></div>';
+      h += '<div class="plc" data-place="' + p.id + '"><div class="nm"><b>' + esc(placeLabel(p)) + '</b><small>' + esc(p.region ? p.region + ' · ' : '') + esc(t('place_status_' + st)) + (p.locals && p.locals.length ? ' · +' + p.locals.length : '') + (S.layers.school && schoolOf(p).status ? '<br>' + esc(t(schoolOf(p).status)) : '') + '</small></div><button class="btn" data-editplace="' + p.id + '">' + esc(t('edit')) + '</button></div>';
     });
     h += '<div style="margin-top:8px"><button class="btn" id="btnAddPlace">' + esc(t('s_add_place')) + '</button></div></div>';
     h += '<div class="card"><div class="set"><div>' + esc(t('s_muslim')) + '</div>' + sw('lay_mus', S.layers.mus) + '</div>' +
-      '<div class="set"><div>' + esc(t('s_school')) + '<small>' + esc(t('s_academy')) + '</small></div>' +
-      sel('academy', [['', t('s_no')]].concat(F.ACADEMIES.map(a => [a[0], a[1] + ' (' + a[2] + ')'])), S.layers.school ? S.school.academy : '') + '</div></div>';
+      '<div class="set"><div>' + esc(t('s_school')) + '<small>' + esc(t('s_school_help')) + '</small></div>' + sw('lay_school', S.layers.school) + '</div></div>';
     h += '<h2>' + esc(t('s_notify_before')) + '</h2><div class="card">' +
       '<div class="set"><div>' + esc(t('s_notify_places')) + '</div>' + sw('not_places', S.notify.places) + '</div>' +
       '<div class="set"><div>' + esc(t('s_muslim')) + '</div>' + sw('not_mus', S.notify.mus) + '</div>' +
@@ -412,21 +450,25 @@
   function fillRegions(cc, cur) {
     const regs = regionsFor(cc);
     $('p_region').innerHTML = '<option value="">' + esc(t('place_all')) + '</option>' + regs.map(r => '<option value="' + esc(r[0]) + '"' + (r[0] === cur ? ' selected' : '') + '>' + esc(r[1]) + '</option>').join('');
-    $('p_region').parentNode; $('p_region').previousElementSibling.style.display = $('p_region').style.display = (regs.length || cc === 'ES') ? '' : 'none';
+    $('p_region').parentNode; $('p_region').previousElementSibling.style.display = $('p_region').style.display = cc !== 'FR' && (regs.length || cc === 'ES') ? '' : 'none';
+    $('p_academy').previousElementSibling.style.display = $('p_academy').style.display = cc === 'FR' ? '' : 'none';
   }
   function drawLocals() {
     $('p_locals').innerHTML = tmpLocals.map((l, i) => '<div class="lc"><span>' + esc(l.md.replace('-', '/')) + ' · ' + esc(l.name) + '</span><button type="button" class="btn del" data-ldel="' + i + '">✕</button></div>').join('');
   }
   function updatePStatus() {
     const cc = $('p_country').value, p = { country: cc, region: $('p_region').value };
+    if (!cc) { $('p_status').textContent = ''; return; }
     const c = cc === 'ES' ? F.spanishCity($('p_name').value) : null;
     $('p_status').textContent = t('place_status_' + placeStatus(p)) + (c ? ' · ' + t('place_city_ok') : (cc === 'ES' && $('p_name').value.trim() ? '\n' + t('place_city_none') : ''));
   }
   function openPlace(p) {
     editPlace = p || null; tmpLocals = p ? (p.locals || []).map(l => Object.assign({}, l)) : [];
     $('pTitle').textContent = p ? t('place_edit') : t('place_new');
-    $('p_country').innerHTML = countryList().map(c => '<option value="' + c[0] + '">' + esc(flag(c[0]) + ' ' + c[1]) + '</option>').join('');
-    $('p_country').value = p ? p.country : 'FR';
+    $('p_academy').innerHTML = '<option value="">' + esc(t('choose')) + '</option>' + F.ACADEMIES.map(x => '<option value="' + x[0] + '">' + esc(x[1]) + ' · ' + x[2] + '</option>').join('');
+    $('p_academy').value = (p && p.academy) || '';
+    $('p_country').innerHTML = '<option value="">' + esc(t('choose')) + '</option>' + countryList().map(c => '<option value="' + c[0] + '">' + esc(flag(c[0]) + ' ' + c[1]) + '</option>').join('');
+    $('p_country').value = p ? p.country : '';
     fillRegions($('p_country').value, p ? p.region : '');
     $('cityList').innerHTML = Object.keys(F.ES_CITIES).sort().map(n => '<option value="' + esc(n) + '">').join('');
     $('p_name').value = p ? (p.name || '') : ''; $('p_ldate').value = ''; $('p_lname').value = '';
@@ -442,6 +484,8 @@
   $('p_name').addEventListener('input', () => {
     const c = F.spanishCity($('p_name').value);
     if (c) { if ($('p_country').value !== 'ES') { $('p_country').value = 'ES'; } fillRegions('ES', c.region); $('p_region').value = c.region; }
+    const ac = F.frenchAcademy($('p_name').value);
+    if (!c && ac && ['', 'FR'].includes($('p_country').value)) { $('p_country').value = 'FR'; fillRegions('FR', ''); $('p_academy').value = ac; }
     updatePStatus();
   });
   $('p_ladd').onclick = () => {
@@ -455,7 +499,7 @@
   };
   $('formPlace').addEventListener('submit', e => {
     e.preventDefault();
-    const rec = { id: editPlace ? editPlace.id : uid(), country: $('p_country').value, region: $('p_region').style.display === 'none' ? '' : $('p_region').value, name: $('p_name').value.trim(), locals: tmpLocals.slice() };
+    const rec = { id: editPlace ? editPlace.id : uid(), country: $('p_country').value, region: $('p_region').style.display === 'none' ? '' : $('p_region').value, name: $('p_name').value.trim(), locals: tmpLocals.slice(), academy: $('p_country').value === 'FR' ? $('p_academy').value : '' };
     if (editPlace) state.settings.places = state.settings.places.map(p => p.id === rec.id ? rec : p); else state.settings.places.push(rec);
     save(); $('dlgPlace').close(); render(); refreshNager();
   });
@@ -490,11 +534,7 @@
     if (x.id === 'lang') { S.lang = x.value; applyLang(); save(); render(); }
     else if (x.id === 'calMode') { S.calMode = x.value; const d = parse(cal.sel); cal.anchor = S.calMode === 'hijri' ? d : new Date(d.getFullYear(), d.getMonth(), 1); persist(); render(); }
     else if (x.id === 'lay_mus') { S.layers.mus = x.checked; save(); }
-    else if (x.id === 'academy') {
-      const a = F.ACADEMIES.find(q => q[0] === x.value);
-      if (a) { S.layers.school = true; S.school = { academy: a[0], zone: a[2] }; } else S.layers.school = false;
-      save();
-    }
+    else if (x.id === 'lay_school') { S.layers.school = x.checked; save(); refreshNager(); }
     else if (x.id && x.id.startsWith('not_')) { S.notify[x.id.slice(4)] = x.checked; save(); }
     else if (x.id === 'hour') { S.hour = +x.value; save(); }
     else if (x.id === 'shift') { S.hijriShift = +x.value; save(); render(); }
@@ -559,7 +599,7 @@
       if (!p || p.app !== 'recordatorios' || !Array.isArray(p.items)) throw new Error('?');
       if (!confirm(t('imp_confirm', [state.items.length, p.items.length]))) return;
       state.items = p.items;
-      if (p.settings) { const keep = state.settings.backup, d = defaults(); const s = p.settings; Object.keys(d).forEach(k => { if (s[k] !== undefined) d[k] = s[k]; }); if (!s.places) d.places = state.settings.places; d.backup = keep; state.settings = d; }
+      if (p.settings) { const keep = state.settings.backup, d = defaults(); const s = p.settings; Object.keys(d).forEach(k => { if (s[k] !== undefined) d[k] = s[k]; }); if (!s.places) d.places = state.settings.places; d.backup = keep; state.settings = d; migrateSchool(); }
       applyLang(); save(); render(); alert(t('imp_ok')); refreshNager();
     } catch (e) { alert(t('imp_err', [e.message])); }
   }
