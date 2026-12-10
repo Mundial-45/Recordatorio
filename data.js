@@ -37,8 +37,8 @@
 
   // ---------- Calendario hegiriano (Umm al-Qura) ----------
   const MUS_EVENTS = [
-    { m: 1, d: 1, key: 'mus.hijriNew' }, { m: 1, d: 10, key: 'mus.ashura' }, { m: 3, d: 12, key: 'mus.mawlid' }, { m: 7, d: 27, key: 'mus.isra' },
-    { m: 9, d: 1, key: 'mus.ramadan' }, { m: 9, d: 27, key: 'mus.qadr' }, { m: 10, d: 1, key: 'mus.fitr' }, { m: 12, d: 9, key: 'mus.arafat' }, { m: 12, d: 10, key: 'mus.adha' }
+    { m: 1, d: 1, key: 'mus.hijriNew' }, { m: 1, d: 10, key: 'mus.ashura' }, { m: 7, d: 27, key: 'mus.isra' },
+    { m: 9, d: 1, key: 'mus.ramadan' }, { m: 9, d: 27, key: 'mus.qadr' }, { m: 10, d: 1, key: 'mus.fitr', eid: true }, { m: 12, d: 1, key: 'mus.ten', len: 10 }, { m: 12, d: 9, key: 'mus.arafat' }, { m: 12, d: 10, key: 'mus.adha', eid: true }
   ];
   let numFmt = null; const nameFmts = {};
   function hijriParts(date, shift) {
@@ -67,7 +67,7 @@
     const out = [];
     for (let t = new Date(y, 0, 1); t.getFullYear() === y; t = addDays(t, 1)) {
       const p = hijriParts(t, 0);
-      MUS_EVENTS.forEach(ev => { if (ev.m === p.m && ev.d === p.d) out.push({ date: ymd(addDays(t, shift || 0)), key: ev.key }); });
+      MUS_EVENTS.forEach(ev => { if (ev.m === p.m && ev.d === p.d) { const s = addDays(t, shift || 0); out.push({ date: ymd(s), key: ev.key, eid: !!ev.eid, end: ev.len ? ymd(addDays(s, ev.len - 1)) : '' }); } });
     }
     return out;
   }

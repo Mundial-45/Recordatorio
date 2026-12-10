@@ -8,3 +8,8 @@ Descarga `Recordatorios-<versión>.apk` desde el móvil e instálalo encima de l
 
 **0.0.2**
 - Escribe tu ciudad y la app la propone a partir de la tercera letra, sin tapar el teclado; al elegirla se rellenan el país y la región.
+
+**0.0.3**
+- Solo Aíd al-Fitr y Aíd al-Adha aparecen como fiestas; el resto, como conmemoraciones. Se añaden los diez primeros días de Dhu al-Hiyya y se quita el Mawlid.
+- Corregido: los recordatorios vuelven a mostrar su categoría y hora.
+- Las fiestas musulmanas vienen desactivadas; se activan en Ajustes.

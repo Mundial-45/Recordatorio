@@ -8,11 +8,11 @@
   const PLUGINS = (NATIVE && Capacitor.Plugins) || {};
   const LN = PLUGINS.LocalNotifications || null;
   const BF = PLUGINS.BackupFolder || null;
-  const VERSION = '0.0.2';
+  const VERSION = '0.0.3';
 
   const CAT_COLOR = { id: '#2456d6', coche: '#e07a00', seg: '#7b3fc4', cita: '#17936b', otro: '#6a7288' };
   const CAT_KEY = { id: 'cat_id', coche: 'cat_car', seg: 'cat_ins', cita: 'cat_appt', otro: 'cat_other' };
-  const MUS_COLOR = '#1f8f4e', SCHOOL_COLOR = '#b36b00', PLACE_COLORS = ['#2456d6', '#c0392b', '#8e44ad', '#16a085', '#d35400', '#2c3e50'];
+  const MUS_COLOR = '#1f8f4e', OCC_COLOR = '#0e8a8a', SCHOOL_COLOR = '#b36b00', PLACE_COLORS = ['#2456d6', '#c0392b', '#8e44ad', '#16a085', '#d35400', '#2c3e50'];
   const DEFAULT_OFFS = { id: [90, 30, 7, 0], coche: [30, 7, 1, 0], seg: [30, 7, 0], cita: [1, 0, -1], otro: [7, 0] };
   const OFFS = [90, 30, 15, 7, 3, 1, 0, -1];
   // [clave, categoría, repetición] agrupadas
@@ -30,7 +30,7 @@
   const defaults = () => ({
     lang: 'auto', calMode: 'greg', hijriShift: 0, hour: 9,
     places: [],
-    layers: { mus: true, school: true }, school: { academy: '', zone: '' },
+    layers: { mus: false, school: true }, school: { academy: '', zone: '' },
     notify: { places: false, mus: false, school: false }, backup: { uri: '', name: '', last: '', dayCopy: '' }
   });
   let state = { items: [], settings: defaults() };
@@ -210,7 +210,7 @@
     if (holCache[y]) return holCache[y];
     const S = state.settings, out = [];
     S.places.forEach((p, i) => out.push(...placeHolidays(p, i, y)));
-    if (S.layers.mus) F.muslimHolidays(y, S.hijriShift).forEach(h => out.push({ date: h.date, name: t(h.key), kind: 'mus', color: MUS_COLOR, sub: '' }));
+    if (S.layers.mus) F.muslimHolidays(y, S.hijriShift).forEach(h => out.push({ date: h.date, end: h.end, eid: h.eid, name: t(h.key), kind: 'mus', color: h.eid ? MUS_COLOR : OCC_COLOR, sub: '' }));
     return (holCache[y] = out);
   }
 
@@ -238,8 +238,12 @@
       if (it.done && (!it.repeat || it.repeat === 'none')) return;
       ev.push({ kind: 'item', cat: it.cat, color: CAT_COLOR[it.cat] || CAT_COLOR.otro, date: d, title: it.title, item: it, time: it.time });
     }));
-    for (let y = from.getFullYear(); y <= to.getFullYear(); y++) {
-      holidaysOfYear(y).forEach(h => { const d = parse(h.date); if (d >= from && d <= to) ev.push({ kind: h.kind, color: h.color, date: d, title: h.name, sub: h.sub, pid: h.pid }); });
+    // Se empieza unos días antes por los periodos (primeros 10 días de Dhu al-Hiyya) que ya están en curso.
+    for (let y = addDays(from, -10).getFullYear(); y <= to.getFullYear(); y++) {
+      holidaysOfYear(y).forEach(h => {
+        const d = parse(h.date), en = h.end ? parse(h.end) : null;
+        if (d <= to && (en || d) >= from) ev.push({ kind: h.kind, color: h.color, date: d < from ? from : d, start: d, endDate: en, eid: h.eid, title: h.name, sub: h.sub, pid: h.pid });
+      });
     }
     if (S.layers.school) {
       const seen = {};
@@ -266,9 +270,8 @@
   function evHtml(e, withDate) {
     let sub = '';
     if (e.kind === 'item') sub = t(CAT_KEY[e.cat] || 'cat_other') + (e.time ? ' · ' + e.time : '') + (e.item.repeat && e.item.repeat !== 'none' ? ' · ' + t('repeats') : '');
-    else if (e.kind === 'school') sub = e.endDate ? t('from_to', [dateStr(e.start), dateStr(e.endDate)]) : t('from_only', [dateStr(e.start)]);
-    if (e.kind === 'school') sub += ' · ' + e.sub;
-    else if (e.kind === 'mus') sub = hijriText(e.date, true);
+    else if (e.kind === 'school') sub = (e.endDate ? t('from_to', [dateStr(e.start), dateStr(e.endDate)]) : t('from_only', [dateStr(e.start)])) + ' · ' + e.sub;
+    else if (e.kind === 'mus') sub = t(e.eid ? 'mus_eid' : 'mus_occ') + ' · ' + (e.endDate ? t('from_to', [dateStr(e.start), dateStr(e.endDate)]) : hijriText(e.date, true));
     else sub = e.sub || '';
     const hot = e.kind === 'item' && dayDiff(today0(), e.date) <= 7;
     return '<div class="ev' + (e.kind === 'item' ? ' item' : '') + '" style="border-inline-start-color:' + e.color + '" ' + (e.kind === 'item' ? 'data-id="' + e.item.id + '"' : '') + '>' +
